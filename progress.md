@@ -181,5 +181,5 @@ There is no automated test suite in the repo yet — these checks were scripted 
 
 ## Housekeeping
 
-- Not a git repository yet. Run `git init` and commit when ready (`.env`, `.pgdata` and `.uploads` are already git-ignored).
+- Code lives in the private repo https://github.com/LookAround-B/LA-Social (`main`). `.env`, `.pgdata` and `.uploads` are git-ignored; PDFs and images are marked binary in `.gitattributes`.
 - The local Postgres also holds an unused `lookaround_social` database from the first attempt, created with the wrong (WIN1252) encoding. The app uses `lookaround`. The old one is safe to drop.
