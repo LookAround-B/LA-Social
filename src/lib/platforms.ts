@@ -17,7 +17,18 @@ export type FormatDef = {
   /** Allowed width/height ratio range, inclusive. */
   aspect?: { min: number; max: number; label: string };
   durationSec?: { min: number; max: number };
+  /** What the platform's API accepts (checked against the docs, Nov 2026). */
+  mimes?: string[];
+  maxBytes?: number;
+  /** The platform fetches the file itself, so it must be at a public address. */
+  publicMedia?: boolean;
 };
+
+const MB = 1024 * 1024;
+const JPEG = ["image/jpeg"];
+const FB_IMAGES = ["image/jpeg", "image/png", "image/gif"];
+const LI_IMAGES = ["image/jpeg", "image/png", "image/gif"];
+const MP4_MOV = ["video/mp4", "video/quicktime"];
 
 export type PlatformDef = {
   id: Platform;
@@ -49,9 +60,9 @@ export const PLATFORMS: Record<Platform, PlatformDef> = {
     color: "#E1306C",
     accountType: "Professional (Business or Creator) account",
     formats: {
-      IMAGE: [{ id: "FEED", label: "Feed post", media: "image", minItems: 1, maxItems: 1, aspect: IG_FEED_ASPECT }],
-      CAROUSEL: [{ id: "CAROUSEL", label: "Carousel", media: "images", minItems: 2, maxItems: 10, aspect: IG_FEED_ASPECT }],
-      VIDEO: [{ id: "REEL", label: "Reel", media: "video", minItems: 1, maxItems: 1, aspect: { min: 0.5, max: 1.91, label: "9:16 recommended" }, durationSec: { min: 3, max: 900 } }],
+      IMAGE: [{ id: "FEED", label: "Feed post", media: "image", minItems: 1, maxItems: 1, aspect: IG_FEED_ASPECT, mimes: JPEG, maxBytes: 8 * MB, publicMedia: true }],
+      CAROUSEL: [{ id: "CAROUSEL", label: "Carousel", media: "images", minItems: 2, maxItems: 20, aspect: IG_FEED_ASPECT, mimes: JPEG, maxBytes: 8 * MB, publicMedia: true }],
+      VIDEO: [{ id: "REEL", label: "Reel", media: "video", minItems: 1, maxItems: 1, aspect: { min: 0.01, max: 10, label: "9:16 recommended" }, durationSec: { min: 3, max: 900 }, mimes: MP4_MOV, maxBytes: 300 * MB }],
     },
     captionMax: 2200,
     hashtagMax: 30,
@@ -72,11 +83,11 @@ export const PLATFORMS: Record<Platform, PlatformDef> = {
     formats: {
       TEXT: [{ id: "TEXT", label: "Text post", media: "none" }],
       LINK: [{ id: "LINK", label: "Link post", media: "none" }],
-      IMAGE: [{ id: "PHOTO", label: "Photo", media: "image", minItems: 1, maxItems: 1 }],
-      CAROUSEL: [{ id: "MULTI_PHOTO", label: "Multi-photo", media: "images", minItems: 2, maxItems: 10 }],
+      IMAGE: [{ id: "PHOTO", label: "Photo", media: "image", minItems: 1, maxItems: 1, mimes: FB_IMAGES, maxBytes: 10 * MB }],
+      CAROUSEL: [{ id: "MULTI_PHOTO", label: "Multi-photo", media: "images", minItems: 2, maxItems: 10, mimes: FB_IMAGES, maxBytes: 10 * MB }],
       VIDEO: [
-        { id: "VIDEO", label: "Video", media: "video", minItems: 1, maxItems: 1 },
-        { id: "REEL", label: "Reel", media: "video", minItems: 1, maxItems: 1, aspect: VERTICAL, durationSec: { min: 3, max: 90 } },
+        { id: "VIDEO", label: "Video", media: "video", minItems: 1, maxItems: 1, mimes: MP4_MOV },
+        { id: "REEL", label: "Reel", media: "video", minItems: 1, maxItems: 1, aspect: VERTICAL, durationSec: { min: 3, max: 90 }, mimes: MP4_MOV },
       ],
     },
     captionMax: 63206,
@@ -93,9 +104,9 @@ export const PLATFORMS: Record<Platform, PlatformDef> = {
     formats: {
       TEXT: [{ id: "TEXT", label: "Text post", media: "none" }],
       LINK: [{ id: "ARTICLE", label: "Link post", media: "none" }],
-      IMAGE: [{ id: "IMAGE", label: "Image post", media: "image", minItems: 1, maxItems: 1 }],
-      CAROUSEL: [{ id: "MULTI_IMAGE", label: "Multi-image", media: "images", minItems: 2, maxItems: 20 }],
-      VIDEO: [{ id: "VIDEO", label: "Video", media: "video", minItems: 1, maxItems: 1, durationSec: { min: 3, max: 1800 } }],
+      IMAGE: [{ id: "IMAGE", label: "Image post", media: "image", minItems: 1, maxItems: 1, mimes: LI_IMAGES }],
+      CAROUSEL: [{ id: "MULTI_IMAGE", label: "Multi-image", media: "images", minItems: 2, maxItems: 20, mimes: LI_IMAGES }],
+      VIDEO: [{ id: "VIDEO", label: "Video", media: "video", minItems: 1, maxItems: 1, durationSec: { min: 3, max: 1800 }, mimes: ["video/mp4"], maxBytes: 500 * MB }],
     },
     captionMax: 3000,
     linksClickable: true,
@@ -122,7 +133,7 @@ export const PLATFORMS: Record<Platform, PlatformDef> = {
     tagsMaxChars: 500,
     notes: [
       "Each upload costs a large share of the daily YouTube API quota — stagger big batches.",
-      "Uploads stay private until the API compliance audit is passed.",
+      "Videos go out in the People & Blogs category for now.",
     ],
   },
 };

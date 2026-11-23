@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import { AccessError, getAppContext, requireBrand } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { PLATFORMS } from "@/lib/platforms";
+import { adapterFor } from "@/lib/publishing/adapters";
 import { markNeedsReconnection } from "@/lib/publishing/engine";
+import { PlatformError } from "@/lib/platform-api/http";
 import type { ActionResult } from "./posts";
 
 async function safely<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
@@ -71,8 +73,18 @@ export async function testConnection(id: string): Promise<ActionResult> {
   return safely(async () => {
     const account = await loadAccount(id);
     if (account.status !== "CONNECTED") return { ok: false, error: "Reconnect this account first." };
-    if (!account.isSimulated) return { ok: false, error: "Live connection checks arrive with the platform integrations (Phase 3)." };
-    await db.socialAccount.update({ where: { id }, data: { lastSyncedAt: new Date(), lastError: null } });
+    try {
+      const profile = await adapterFor(account).verify(account);
+      await db.socialAccount.update({ where: { id }, data: { ...profile, lastSyncedAt: new Date(), lastError: null } });
+    } catch (err) {
+      if (!(err instanceof PlatformError)) throw err;
+      if (err.errorClass === "AUTH") {
+        await markNeedsReconnection(id, err.message);
+        revalidatePath("/accounts");
+        return { ok: false, error: `${PLATFORMS[account.platform].label} rejected the sign-in: ${err.message} Reconnect it.` };
+      }
+      return { ok: false, error: `${PLATFORMS[account.platform].label}: ${err.message}` };
+    }
     revalidatePath("/accounts");
     return { ok: true, message: `${account.displayName} responded — connection is healthy.` };
   });
@@ -88,7 +100,8 @@ export async function disconnectAccount(id: string): Promise<ActionResult> {
     });
     await db.$transaction([
       db.socialAccount.update({ where: { id }, data: { status: "DISCONNECTED" } }),
-      // Tokens are deleted on disconnect (PRD §14.2).
+      // Tokens are deleted on disconnect (PRD §14.2). The grant isn't revoked at the platform: one person's
+      // grant can cover several brands' accounts, and revoking it would cut those off too.
       db.tokenSecret.deleteMany({ where: { accountId: id } }),
     ]);
     await audit({ actorId: ctx.user.id, action: "account.disconnect", brandId: account.brandId, targetType: "account", targetId: id, metadata: { platform: account.platform, name: account.displayName } });
@@ -101,7 +114,7 @@ export async function reconnectAccount(id: string): Promise<ActionResult> {
   return safely(async () => {
     const ctx = await getAppContext();
     const account = await loadAccount(id);
-    if (!account.isSimulated) return { ok: false, error: "Reconnecting real accounts goes through the platform's sign-in, which arrives with the OAuth integration." };
+    if (!account.isSimulated) return { ok: false, error: "Reconnect this account by signing in to the platform again." };
     await db.socialAccount.update({ where: { id }, data: { status: "CONNECTED", lastError: null, lastSyncedAt: new Date() } });
     await audit({ actorId: ctx.user.id, action: "account.reconnect", brandId: account.brandId, targetType: "account", targetId: id, metadata: { platform: account.platform, name: account.displayName } });
     const paused = await db.platformVariant.count({ where: { accountId: id, status: "PAUSED" } });

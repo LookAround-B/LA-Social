@@ -11,6 +11,9 @@ export type MediaInfo = {
   height?: number | null;
   durationSec?: number | null;
   name: string;
+  mime?: string;
+  size?: number;
+  url?: string;
 };
 
 export type VariantInput = {
@@ -21,6 +24,8 @@ export type VariantInput = {
   description?: string | null;
   tags?: string[];
   madeForKids?: boolean | null;
+  /** Sandbox account: real-platform file rules become a heads-up instead of blocking. */
+  simulated?: boolean;
 };
 
 export type Issue = { level: "error" | "warning"; field: string; message: string };
@@ -66,6 +71,7 @@ export function validateVariant(
   if (p.youtubeFields) {
     const title = (v.title ?? "").trim();
     if (!title) issues.push({ level: "error", field: "title", message: "YouTube needs a title." });
+    else if (/[<>]/.test(title) || /[<>]/.test(text)) issues.push({ level: "error", field: "title", message: "YouTube doesn't allow < or > in titles and descriptions." });
     else if (p.titleMax && title.length > p.titleMax) issues.push({ level: "error", field: "title", message: `Title is ${title.length - p.titleMax} characters over the ${p.titleMax} limit.` });
     if (v.madeForKids == null) issues.push({ level: "error", field: "madeForKids", message: "Say whether this video is made for kids (YouTube requires it)." });
     const tagChars = (v.tags ?? []).join(",").length;
@@ -84,7 +90,18 @@ export function validateVariant(
   if (format.minItems && media.length < format.minItems) issues.push({ level: "error", field: "media", message: format.minItems === 1 ? `Add ${wantKind === "VIDEO" ? "a video" : "an image"}.` : `Add at least ${format.minItems} images.` });
   if (format.maxItems && media.length > format.maxItems) issues.push({ level: "error", field: "media", message: `${p.label} ${format.label.toLowerCase()} allows at most ${format.maxItems} item${format.maxItems === 1 ? "" : "s"}.` });
 
+  const fileRule: Issue["level"] = v.simulated ? "warning" : "error";
   for (const m of media) {
+    if (format.mimes && m.mime && m.kind === wantKind && !format.mimes.includes(m.mime)) {
+      const names = format.mimes.map((x) => x.split("/")[1].replace("quicktime", "mov").toUpperCase()).join(", ");
+      issues.push({ level: fileRule, field: "media", message: `${p.label} ${format.label.toLowerCase()} accepts ${names} — ${m.name} is ${m.mime.split("/")[1].toUpperCase()}.` });
+    }
+    if (format.maxBytes && m.size && m.size > format.maxBytes) {
+      issues.push({ level: fileRule, field: "media", message: `${m.name} is ${Math.ceil(m.size / 1048576)} MB; ${p.label} ${format.label.toLowerCase()} allows up to ${format.maxBytes / 1048576} MB.` });
+    }
+    if (format.publicMedia && m.url && !m.url.startsWith("https://")) {
+      issues.push({ level: fileRule, field: "media", message: `${p.label} fetches images from a public address, so ${m.name} needs cloud storage (Vercel Blob) before it can go out.` });
+    }
     if (format.aspect && m.width && m.height) {
       const r = m.width / m.height;
       if (r < format.aspect.min - 0.01 || r > format.aspect.max + 0.01) {

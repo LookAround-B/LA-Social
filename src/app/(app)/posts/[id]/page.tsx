@@ -192,6 +192,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                       )}
                     </div>
                   </div>
+                  {v.status === "PUBLISHED" && vLogs[0]?.outcome === "published" && vLogs[0].message && (
+                    <div className="ml-[42px] mt-2.5 rounded-[10px] bg-[#FFF8EE] px-3 py-2 text-[12.5px] text-[#92400E] dark:bg-amber-950/30 dark:text-amber-200">{vLogs[0].message}</div>
+                  )}
                   {v.lastError && v.status !== "PUBLISHED" && (
                     <div className="ml-[42px] mt-2.5 rounded-[10px] bg-red-50 px-3 py-2 text-[12.5px] text-red-800 dark:bg-red-950/40 dark:text-red-200">
                       <span className="font-semibold">{errorClassLabel(v.lastErrorClass)}:</span> {v.lastError}
