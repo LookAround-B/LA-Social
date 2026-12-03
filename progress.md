@@ -200,7 +200,7 @@ These ran against the local Postgres with sandbox accounts:
 
 ## Next steps (in order)
 
-1. **You:** the settings under *To connect the first account*, then connect one account per platform. Separately, set up hosting for the first deploy: a Vercel Pro team, Neon from the Vercel Marketplace, a Blob store and the production subdomain (see the README's Deploy section).
+1. **You:** deploy on free Vercel Hobby (personal use for now; Hostinger later) with Neon, Blob and a cron-job.org timer for the every-minute publisher (README, *Deploy to Vercel*). Then Aashish adds the live return addresses and connects LookAround's accounts from the live site.
 2. First deploy to Vercel, seed the real Super Admin and invite the team. The Alpha calendar and drafts are usable immediately.
 3. Phase 0 spike: one real post per platform from test accounts, fixing whatever differs from the docs.
 4. Email notifications (NTF-04) and invites by email (AUTH-04).

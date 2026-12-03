@@ -70,10 +70,18 @@ Sandbox accounts also have an **Expire token** button for the reconnect flow (PR
 
 ## Deploy to Vercel
 
-1. Use a **Pro** team (Hobby is non-commercial only and limits crons to once a day; the publisher needs every minute).
-2. Import the repo. Install **Neon** from the Marketplace (sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`) and create a **Blob** store (sets `BLOB_READ_WRITE_TOKEN`).
-3. Add `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, `APP_URL` and the platform credentials. The `vercel-build` script runs migrations on every deploy; `vercel.json` schedules the publisher every minute.
+Set up for the free **Hobby** plan (personal use for now). Hobby only allows crons once a day, so `vercel.json` runs the publisher daily as a safety net and an outside timer calls it every minute.
+
+1. Import the repo. Install **Neon** from the Marketplace (sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`) and create a **Blob** store (sets `BLOB_READ_WRITE_TOKEN`).
+2. Add `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, `APP_URL` (the live address, no trailing slash) and the platform credentials. The `vercel-build` script runs migrations on every deploy.
+3. **Every-minute publisher:** at [cron-job.org](https://cron-job.org) (free), create a job:
+   - URL `https://<live address>/api/cron/publish`, method GET, every minute
+   - Header `Authorization: Bearer <CRON_SECRET>`
+   - Check its first runs show `200`. A `401` means the secret doesn't match.
 4. Seed the first Super Admin once: `vercel env pull .env.production.local`, then run `pnpm db:seed` against it with `SEED_DEMO=0` and a strong `SEED_ADMIN_PASSWORD`.
+5. Register the live sign-in return addresses (`/api/oauth/{google,linkedin,meta}/callback`) as in *Real accounts*.
+
+On **Pro**, set the publish cron in `vercel.json` back to `* * * * *` and drop the outside timer.
 
 ## Commands
 
