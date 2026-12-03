@@ -1,67 +1,49 @@
 import { PlugZap, RefreshCw, Share2, Unplug, Zap } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, getAppContext } from "@/lib/access";
-import { PLATFORMS, PLATFORM_ORDER } from "@/lib/platforms";
+import { PLATFORMS } from "@/lib/platforms";
 import { ACCOUNT_STATUS } from "@/lib/status";
-import { timeAgo } from "@/lib/time";
+import { fmtDate, timeAgo } from "@/lib/time";
+import { PROVIDERS, PROVIDER_FOR } from "@/lib/platform-api";
 import { BrandDot, EmptyState, Notice, PageHeader, PlatformIcon, Pill, StatusPill } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { AddSandboxAccount } from "@/components/accounts/add-sandbox";
+import { ConnectButton, ConnectPanel, type ConnectOption } from "@/components/accounts/connect-panel";
 import { disconnectAccount, reconnectAccount, resumePaused, simulateExpiry, testConnection } from "@/actions/accounts";
 
 export const metadata = { title: "Social accounts" };
 
-// Which developer-app credentials each platform's real OAuth needs (see the external requirements PDF).
-const LIVE_READY: Record<string, boolean> = {
-  INSTAGRAM: !!(process.env.META_APP_ID && process.env.META_APP_SECRET),
-  FACEBOOK: !!(process.env.META_APP_ID && process.env.META_APP_SECRET),
-  LINKEDIN: !!(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
-  YOUTUBE: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-};
-const NEEDS: Record<string, string> = {
-  INSTAGRAM: "Meta developer app + app review",
-  FACEBOOK: "Meta developer app + app review",
-  LINKEDIN: "LinkedIn Community Management API access",
-  YOUTUBE: "Google Cloud OAuth client + YouTube API audit",
-};
-
-export default async function AccountsPage() {
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ connect_error?: string }> }) {
   const ctx = await getAppContext();
+  const { connect_error } = await searchParams;
   const accounts = await db.socialAccount.findMany({
     where: { brandId: { in: ctx.scopeIds }, status: { not: "DISCONNECTED" } },
     include: { brand: true, _count: { select: { variants: { where: { status: "PAUSED" } } } } },
     orderBy: [{ brand: { name: "asc" } }, { platform: "asc" }],
   });
+  const options: ConnectOption[] = [
+    { provider: "meta", title: "Facebook & Instagram", detail: "One sign-in covers a brand's Page and the Instagram account linked to it. If Meta asks which Pages, keep earlier ones ticked.", platforms: ["FACEBOOK", "INSTAGRAM"], ready: PROVIDERS.meta.configured(), needs: "Needs META_APP_ID and META_APP_SECRET." },
+    { provider: "linkedin", title: "LinkedIn", detail: "Sign in as an admin of the brand's company page.", platforms: ["LINKEDIN"], ready: PROVIDERS.linkedin.configured(), needs: "Needs LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET." },
+    { provider: "google", title: "YouTube", detail: "Choose the Google account, then the brand's channel.", platforms: ["YOUTUBE"], ready: PROVIDERS.google.configured(), needs: "Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET." },
+  ];
+  const hasSandbox = accounts.some((a) => a.isSimulated);
   const manageable = ctx.brands.filter((b) => ctx.scopeIds.includes(b.id) && can(b.role, "account.manage"));
 
   return (
     <>
       <PageHeader title="Social accounts" subtitle="Each brand's Instagram, Facebook, LinkedIn and YouTube accounts. Tokens are encrypted and never reach the browser." />
 
-      <Notice tone="amber" title="Live publishing is waiting on platform approvals (Phase 0)">
-        Until Meta, LinkedIn and Google approve our developer apps, use <strong>sandbox accounts</strong> to run the whole workflow — drafts, approvals, scheduling and the publisher — without posting anything publicly. Put <code className="rounded bg-black/5 px-1">[sim:fail]</code>, <code className="rounded bg-black/5 px-1">[sim:flaky]</code> or <code className="rounded bg-black/5 px-1">[sim:auth]</code> in a caption to rehearse failures.
-      </Notice>
+      {connect_error && (
+        <div className="mb-[18px]">
+          <Notice tone="red" title="That didn't connect">{connect_error}</Notice>
+        </div>
+      )}
 
       {manageable.length > 0 && (
-        <section className="card card-pad mt-[18px]">
+        <section className="card card-pad">
           <h2 className="text-[16px] font-bold">Connect an account</h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {PLATFORM_ORDER.map((p) => (
-              <div key={p} className="rounded-[14px] border border-line p-4">
-                <div className="flex items-center gap-2.5">
-                  <PlatformIcon platform={p} size={30} />
-                  <div>
-                    <div className="text-[13.5px] font-semibold">{PLATFORMS[p].label}</div>
-                    <div className="text-[11.5px] text-muted">{PLATFORMS[p].accountType}</div>
-                  </div>
-                </div>
-                <button className="btn btn-outline btn-sm mt-3 w-full" disabled title={LIVE_READY[p] ? "OAuth flow ships with the platform integration" : `Needs: ${NEEDS[p]}`}>
-                  Connect with {PLATFORMS[p].label}
-                </button>
-                <p className="mt-1.5 text-[11px] text-muted">{LIVE_READY[p] ? "Credentials configured — OAuth flow pending." : `Needs ${NEEDS[p]}.`}</p>
-              </div>
-            ))}
-          </div>
+          <ConnectPanel brands={manageable.map((b) => ({ id: b.id, name: b.name }))} options={options} />
+          <p className="mt-3 text-[12px] text-muted">Posts scheduled to a connected account are published for real. Use a sandbox account to rehearse.</p>
           <AddSandboxAccount brands={manageable.map((b) => ({ id: b.id, name: b.name }))} />
         </section>
       )}
@@ -69,7 +51,7 @@ export default async function AccountsPage() {
       <div className="mt-[18px] grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">
         {accounts.length === 0 && (
           <div className="card md:col-span-2 xl:col-span-3">
-            <EmptyState icon={<Share2 size={22} />} title="No accounts connected" body="Add a sandbox account above to start planning, or connect real accounts once platform access is approved." />
+            <EmptyState icon={<Share2 size={22} />} title="No accounts connected" body="Connect a real account above, or add a sandbox account to rehearse." />
           </div>
         )}
         {accounts.map((a) => {
@@ -90,7 +72,8 @@ export default async function AccountsPage() {
                   <BrandDot color={a.brand.color} size={7} /> {a.brand.name}
                 </span>
                 {a.isSimulated && <Pill tone="slate" dot={false}>Sandbox</Pill>}
-                <span className="text-muted">· synced {a.lastSyncedAt ? timeAgo(a.lastSyncedAt) : "never"}</span>
+                <span className="text-muted">· checked {a.lastSyncedAt ? timeAgo(a.lastSyncedAt) : "never"}</span>
+                {a.tokenExpiresAt && <span className="text-muted">· sign-in lasts until {fmtDate(a.tokenExpiresAt)}</span>}
               </div>
               {a.lastError && a.status !== "CONNECTED" && <p className="mt-3 rounded-[10px] bg-red-50 px-3 py-2 text-[12.5px] text-red-800 dark:bg-red-950/40 dark:text-red-200">{a.lastError}</p>}
               <div className="mt-3">
@@ -110,7 +93,9 @@ export default async function AccountsPage() {
               </div>
               {manage && (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line-soft pt-4">
-                  {a.status === "NEEDS_RECONNECTION" ? (
+                  {a.status === "NEEDS_RECONNECTION" && !a.isSimulated ? (
+                    <ConnectButton brandId={a.brandId} provider={PROVIDER_FOR[a.platform]}>Reconnect</ConnectButton>
+                  ) : a.status === "NEEDS_RECONNECTION" ? (
                     <ActionButton action={reconnectAccount.bind(null, a.id)} className="btn btn-primary btn-sm">
                       <PlugZap size={13} /> Reconnect
                     </ActionButton>
@@ -138,6 +123,11 @@ export default async function AccountsPage() {
           );
         })}
       </div>
+      {hasSandbox && (
+        <p className="mt-4 text-[12px] text-muted">
+          Sandbox accounts only simulate publishing. Put <code>[sim:fail]</code>, <code>[sim:flaky]</code> or <code>[sim:auth]</code> in a caption to rehearse failures.
+        </p>
+      )}
     </>
   );
 }

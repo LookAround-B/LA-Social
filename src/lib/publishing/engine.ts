@@ -3,24 +3,29 @@ import { db } from "../db";
 import { audit } from "../audit";
 import { notifyBrandAdmins, notifyUsers } from "../notify";
 import { PLATFORMS } from "../platforms";
-import { adapterFor, type PublishContext, type PublishResult } from "./adapters";
+import { PlatformError } from "../platform-api/http";
+import { adapterFor, type Existing, type PublishContext, type PublishResult } from "./adapters";
 
 // The publisher (PRD §10.2). Postgres is the source of truth: each variant's
 // publishAt + status drive everything, and a run is safe to repeat or to
 // overlap with another run.
 //
-//   1. reclaim   PUBLISHING rows whose lease expired (a crashed run) — check
-//                the platform for an existing post before trying again
+//   1. reclaim   PUBLISHING rows whose lease expired (a crashed run) → QUEUED
 //   2. promote   SCHEDULED rows that are due → QUEUED (or PAUSED / late)
 //   3. publish   claim each QUEUED row with compare-and-set, call the adapter
-//   4. poll      SUBMITTED rows until the platform says live or errored
+//   4. poll      claim each SUBMITTED row and ask the platform: live or errored?
+//
+// Whenever an earlier attempt ended unclearly (crash, timeout, 5xx), steps 3
+// and 4 look for the post on the platform first and only post if it isn't there.
 //
 // On Vercel this runs from /api/cron/publish every minute.
 
-const LEASE_MS = 5 * 60_000;
+const LEASE_MS = 10 * 60_000; // longer than any run can live, so a claim can't be taken while its upload is still going
 const LATE_THRESHOLD_MS = 60 * 60_000; // PUB-09: flag posts more than 60 min late
 const PROCESSING_TIMEOUT_MS = 2 * 60 * 60_000; // PUB-05
 const POLL_EVERY_MS = 30_000;
+const MAX_INTERRUPTIONS = 5;
+const MAX_POLL_ERRORS = 5;
 const TIME_BUDGET_MS = 240_000; // stay well inside the 300s function limit
 const BATCH = 25;
 
@@ -68,6 +73,7 @@ function contextFor(v: LoadedVariant): PublishContext {
     post: v.post,
     account: v.account,
     media: v.post.media.filter((m) => m.role === "media").map((m) => m.asset),
+    thumbnail: v.post.media.find((m) => m.role === "thumbnail")?.asset ?? null,
     caption: v.caption ?? v.post.baseCaption,
     title: v.title ?? null,
     description: v.description ?? v.caption ?? v.post.baseCaption,
@@ -97,15 +103,60 @@ export async function runPublisher(trigger: "cron" | "manual" | "retry" = "cron"
 async function reclaim(s: RunSummary) {
   const stuck = await db.platformVariant.findMany({ where: { status: "PUBLISHING", leaseUntil: { lt: new Date() } }, include: variantInclude, take: BATCH });
   for (const v of stuck) {
-    const existing = await adapterFor(v.account).findExisting(contextFor(v));
-    if (existing) {
-      await markPublished(v, existing.platformPostId, existing.permalink);
-      s.published++;
-    } else {
-      await db.platformVariant.updateMany({ where: { id: v.id, status: "PUBLISHING" }, data: { status: "QUEUED", leaseUntil: null } });
-    }
     s.reclaimed++;
+    if (v.attempts >= MAX_INTERRUPTIONS) {
+      await apply(v, { kind: "error", errorClass: "UNKNOWN", message: "Publishing was interrupted too many times. Check the account before retrying." }, s, true);
+      continue;
+    }
+    await db.platformVariant.updateMany({ where: { id: v.id, status: "PUBLISHING", leaseUntil: v.leaseUntil }, data: { status: "QUEUED", leaseUntil: null } });
   }
+}
+
+/**
+ * Looks for the post on the platform when an earlier attempt ended unclearly
+ * (PUB-08). Undefined means nothing is in doubt. Throws if it can't tell —
+ * the caller must then not post.
+ */
+async function alreadyThere(v: LoadedVariant, polling: boolean): Promise<Existing | null | undefined> {
+  const doubts = await db.publishLog.findMany({
+    where: {
+      variantId: v.id,
+      OR: [
+        { endedAt: null },
+        { errorClass: { in: ["TRANSIENT", "UNKNOWN"] } },
+        // Starting over after an upload was already handed in, for example when the sign-in lapsed while it processed.
+        ...(polling ? [] : [{ outcome: "submitted" }]),
+      ],
+    },
+    orderBy: { startedAt: "asc" },
+  });
+  if (!doubts.length) return undefined;
+  const adapter = adapterFor(v.account);
+  const ctx = contextFor(v);
+  // Match what was sent at the time, even if the caption was edited since.
+  const sent = doubts.map((l) => (l.requestSummary as { text?: unknown } | null)?.text).filter((t): t is string => typeof t === "string");
+  return adapter.findExisting(ctx, { since: new Date(doubts[0].startedAt.getTime() - 60_000), texts: [...new Set([...sent, adapter.fingerprint(ctx)])] });
+}
+
+/** True when the variant is settled: found live, or held back because we couldn't check. */
+async function settledByCheck(v: LoadedVariant, s: RunSummary, polling: boolean): Promise<boolean> {
+  let found: Existing | null | undefined;
+  try {
+    found = await alreadyThere(v, polling);
+  } catch (err) {
+    if (!(err instanceof PlatformError)) throw err;
+    const message = `Couldn't check whether the last attempt went through, so nothing was posted again. ${err.message}`;
+    if (polling && err.errorClass !== "AUTH") {
+      await db.platformVariant.update({ where: { id: v.id }, data: { nextAttemptAt: new Date(Date.now() + POLL_EVERY_MS), lastError: message, lastErrorClass: "TRANSIENT" } });
+    } else {
+      await apply(v, { kind: "error", errorClass: err.errorClass === "AUTH" ? "AUTH" : "TRANSIENT", message, retryAfterSec: err.retryAfterSec }, s);
+    }
+    return true;
+  }
+  if (!found) return false;
+  await markPublished(v, found.platformPostId, found.permalink);
+  s.published++;
+  return true;
 }
 
 async function promote(s: RunSummary) {
@@ -151,6 +202,7 @@ async function publishQueued(s: RunSummary, started: number) {
     });
     if (claimed.count !== 1) continue;
     const v = await db.platformVariant.findUniqueOrThrow({ where: { id }, include: variantInclude });
+    if (await settledByCheck(v, s, false)) continue;
     const result = await attempt(v, "publish");
     await apply(v, result, s);
   }
@@ -158,19 +210,37 @@ async function publishQueued(s: RunSummary, started: number) {
 
 async function pollSubmitted(s: RunSummary, started: number) {
   const now = new Date();
-  const waiting = await db.platformVariant.findMany({ where: { status: "SUBMITTED", nextAttemptAt: { lte: now } }, include: variantInclude, take: BATCH });
-  for (const v of waiting) {
+  const waiting = await db.platformVariant.findMany({ where: { status: "SUBMITTED", nextAttemptAt: { lte: now } }, select: { id: true, nextAttemptAt: true }, take: BATCH });
+  for (const w of waiting) {
     if (Date.now() - started > TIME_BUDGET_MS) break;
+    // Claim: on some platforms the poll is what makes the post public, so two runs must never do it at once.
+    const claimed = await db.platformVariant.updateMany({
+      where: { id: w.id, status: "SUBMITTED", nextAttemptAt: w.nextAttemptAt },
+      data: { nextAttemptAt: new Date(Date.now() + LEASE_MS) },
+    });
+    if (claimed.count !== 1) continue;
+    const v = await db.platformVariant.findUniqueOrThrow({ where: { id: w.id }, include: variantInclude });
     s.polled++;
+    if (await settledByCheck(v, s, true)) continue;
+
     const result = await attempt(v, "status");
     if (result.kind === "submitted") {
       const firstSubmit = await db.publishLog.findFirst({ where: { variantId: v.id, attempt: v.attempts, outcome: "submitted" }, orderBy: { startedAt: "asc" } });
       if (firstSubmit && now.getTime() - firstSubmit.startedAt.getTime() > PROCESSING_TIMEOUT_MS) {
         await apply(v, { kind: "error", errorClass: "UNKNOWN", message: "The platform is still processing this upload after 2 hours." }, s, true);
       } else {
-        await db.platformVariant.update({ where: { id: v.id }, data: { nextAttemptAt: new Date(Date.now() + POLL_EVERY_MS) } });
+        await db.platformVariant.update({ where: { id: v.id }, data: { platformPostId: result.platformPostId, nextAttemptAt: new Date(Date.now() + POLL_EVERY_MS) } });
       }
       continue;
+    }
+    if (result.kind === "error" && ["TRANSIENT", "RATE_LIMITED", "UNKNOWN"].includes(result.errorClass)) {
+      // The upload is safe on the platform: keep asking rather than starting over.
+      const errors = await db.publishLog.count({ where: { variantId: v.id, attempt: v.attempts, outcome: "error" } });
+      if (errors < MAX_POLL_ERRORS) {
+        const wait = result.retryAfterSec ? result.retryAfterSec * 1000 : POLL_EVERY_MS * 2 ** errors;
+        await db.platformVariant.update({ where: { id: v.id }, data: { nextAttemptAt: new Date(Date.now() + wait), lastError: result.message, lastErrorClass: result.errorClass } });
+        continue;
+      }
     }
     await apply(v, result, s, result.kind === "error");
   }
@@ -184,7 +254,7 @@ async function attempt(v: LoadedVariant, mode: "publish" | "status"): Promise<Pu
       variantId: v.id,
       attempt: v.attempts,
       outcome: mode === "publish" ? "started" : "polling",
-      requestSummary: { mode, platform: v.account.platform, format: v.format, media: ctx.media.length, captionLength: ctx.caption.length, simulated: v.account.isSimulated },
+      requestSummary: { mode, platform: v.account.platform, format: v.format, media: ctx.media.length, text: adapter.fingerprint(ctx), simulated: v.account.isSimulated },
     },
   });
   let result: PublishResult;
@@ -199,7 +269,7 @@ async function attempt(v: LoadedVariant, mode: "publish" | "status"): Promise<Pu
       endedAt: new Date(),
       outcome: result.kind,
       errorClass: result.kind === "error" ? result.errorClass : null,
-      message: result.kind === "error" ? result.message : null,
+      message: result.kind === "error" ? result.message : result.kind === "published" ? (result.warning ?? null) : null,
       response: result.raw === undefined ? undefined : (result.raw as Prisma.InputJsonValue),
     },
   });
@@ -208,7 +278,7 @@ async function attempt(v: LoadedVariant, mode: "publish" | "status"): Promise<Pu
 
 async function apply(v: LoadedVariant, r: PublishResult, s: RunSummary, final = false) {
   if (r.kind === "published") {
-    await markPublished(v, r.platformPostId, r.permalink);
+    await markPublished(v, r.platformPostId, r.permalink, r.warning);
     s.published++;
     return;
   }
@@ -246,7 +316,7 @@ async function apply(v: LoadedVariant, r: PublishResult, s: RunSummary, final = 
   s.failed++;
 }
 
-async function markPublished(v: LoadedVariant, platformPostId: string, permalink: string | null) {
+async function markPublished(v: LoadedVariant, platformPostId: string, permalink: string | null, warning?: string) {
   await db.platformVariant.update({
     where: { id: v.id },
     data: { status: "PUBLISHED", platformPostId, permalink, publishedAt: new Date(), leaseUntil: null, lastError: null, lastErrorClass: null },
@@ -255,7 +325,7 @@ async function markPublished(v: LoadedVariant, platformPostId: string, permalink
   await notifyUsers([v.post.createdById], {
     type: "post.published",
     title: `"${v.post.title}" is live on ${PLATFORMS[v.account.platform].label}`,
-    body: v.account.isSimulated ? "Sandbox account — simulated, nothing was posted publicly." : undefined,
+    body: v.account.isSimulated ? "Sandbox account — simulated, nothing was posted publicly." : warning,
     link: `/posts/${v.postId}`,
     brandId: v.post.brandId,
   });

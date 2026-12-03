@@ -19,9 +19,9 @@ const SERVICES: { name: string; vars: string[]; phase: string; note: string }[] 
   { name: "Session & token encryption key", vars: ["TOKEN_ENCRYPTION_KEY"], phase: "Now", note: "Encrypts platform OAuth tokens at rest." },
   { name: "Cron secret", vars: ["CRON_SECRET"], phase: "Now", note: "Protects /api/cron/publish." },
   { name: "Vercel Blob (media storage)", vars: ["BLOB_READ_WRITE_TOKEN"], phase: "Now", note: "Without it, uploads go to a local folder (dev only)." },
-  { name: "Meta app (Instagram + Facebook)", vars: ["META_APP_ID", "META_APP_SECRET"], phase: "Phase 0 → 3", note: "Needs business verification and app review." },
-  { name: "LinkedIn app", vars: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"], phase: "Phase 0 → 3", note: "Needs Community Management API approval." },
-  { name: "Google Cloud project (YouTube)", vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], phase: "Phase 0 → 3", note: "OAuth verification + YouTube API audit." },
+  { name: "Meta app (Instagram + Facebook)", vars: ["META_APP_ID", "META_APP_SECRET"], phase: "Phase 0 → 3", note: "Instagram and Facebook sign-in and publishing." },
+  { name: "LinkedIn app", vars: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"], phase: "Phase 0 → 3", note: "Company-page sign-in and publishing." },
+  { name: "Google Cloud project (YouTube)", vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], phase: "Phase 0 → 3", note: "YouTube sign-in and uploads." },
   { name: "Email provider", vars: ["RESEND_API_KEY"], phase: "Phase 2–3", note: "Failure and reconnection emails (NTF-04)." },
   { name: "AI provider", vars: ["AI_GATEWAY_API_KEY"], phase: "Phase 2 or 5", note: "Caption assistant (AI-01…AI-09)." },
 ];

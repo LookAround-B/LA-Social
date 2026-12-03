@@ -46,6 +46,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "account.disconnect": "Disconnected account",
   "account.reconnect": "Reconnected account",
   "account.expired": "Account needs reconnection",
+  "account.data_deletion": "Deleted data at the owner's request",
   "media.upload": "Uploaded media",
   "media.delete": "Deleted media",
   "post.create": "Created post",

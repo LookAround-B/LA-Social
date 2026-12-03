@@ -110,7 +110,7 @@ export function PostEditor({
         continue;
       }
       out[v.accountId] = validateVariant(
-        { platform: a.platform, format: v.format, caption: v.caption ?? post.baseCaption, title: v.title, description: v.description, tags: v.tags, madeForKids: v.madeForKids },
+        { platform: a.platform, format: v.format, caption: v.caption ?? post.baseCaption, title: v.title, description: v.description, tags: v.tags, madeForKids: v.madeForKids, simulated: a.isSimulated },
         { contentType: post.contentType, media: post.media, linkUrl: post.linkUrl },
       );
       if (a.status === "NEEDS_RECONNECTION") out[v.accountId].unshift({ level: "warning", field: "account", message: "This account needs reconnecting — it will be paused at publish time until an admin reconnects it." });

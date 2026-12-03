@@ -148,7 +148,7 @@ export async function savePost(raw: PostInputT): Promise<ActionResult<{ id: stri
         const frozen = existing?.variants.find((x) => x.accountId === v.accountId && FINAL_STATES.includes(x.status));
         if (frozen) continue;
         const issues = validateVariant(
-          { platform: a.platform, format: v.format, caption: v.caption ?? input.baseCaption, title: v.title, description: v.description, tags: v.tags, madeForKids: v.madeForKids },
+          { platform: a.platform, format: v.format, caption: v.caption ?? input.baseCaption, title: v.title, description: v.description, tags: v.tags, madeForKids: v.madeForKids, simulated: a.isSimulated },
           { contentType: input.contentType, media: orderedMedia, linkUrl: input.linkUrl },
         ).filter((i) => i.level === "error");
         if (issues.length) return fail(`${PLATFORMS[a.platform].label}: ${issues[0].message}`);

@@ -228,6 +228,9 @@ model SocialAccount {
   // Sandbox accounts publish through the simulated adapter until the real
   // platform apps are approved (PRD §6, Phase 0).
   isSimulated    Boolean       @default(false)
+  // The platform's own id for the person who authorised this (Meta app-scoped
+  // user id), so a deauthorise callback can find what to disconnect (PRD §14.2).
+  authorisedBy   String?
   scopes         String[]      @default([])
   declinedScopes String[]      @default([])
   tokenExpiresAt DateTime?
@@ -250,10 +253,26 @@ model TokenSecret {
   accountId        String   @id
   encryptedAccess  String
   encryptedRefresh String?
+  // When the access token itself lapses (Google: ~1h, refreshed on demand).
+  accessExpiresAt  DateTime?
   keyVersion       Int      @default(1)
   updatedAt        DateTime @updatedAt
 
   account SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+// Between "the platform said yes" and "which accounts go to this brand?".
+// Holds encrypted tokens for a few minutes; deleted once the choice is made.
+model PendingConnection {
+  id        String   @id @default(cuid())
+  userId    String
+  brandId   String
+  provider  String
+  sealed    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 // ─── Media library ────────────────────────────────────────────────────────
