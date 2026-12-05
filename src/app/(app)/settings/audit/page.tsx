@@ -1,12 +1,19 @@
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { redirect } from "next/navigation";
-import { Download } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { db } from "@/lib/db";
 import { can, getAppContext } from "@/lib/access";
 import { auditWhere } from "@/lib/audit-query";
 import { AUDIT_LABELS } from "@/lib/audit";
 import { fmtDateTime } from "@/lib/time";
 import { BrandDot, EmptyState, PageHeader } from "@/components/ui";
+import { AuditFilters } from "@/components/settings/audit-filters";
 
 export const metadata = { title: "Audit log" };
 
@@ -23,84 +30,64 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const exportQs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader
         title="Audit log"
         subtitle="Every sign-in, permission change, connection, approval and publish. Records can't be edited or deleted."
-        actions={
-          ctx.user.isSuperAdmin && (
-            <a href={`/api/audit/export${exportQs ? `?${exportQs}` : ""}`} className="btn btn-outline">
-              <Download size={15} /> Export CSV
-            </a>
-          )
-        }
+        actions={ctx.user.isSuperAdmin && <Button href={`/api/audit/export${exportQs ? `?${exportQs}` : ""}`} label="Export CSV" icon={<AppIcon name="Download" size="sm" />} />}
       />
-      <form action="/settings/audit" className="card mb-4 grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_160px_160px_auto]">
-        <div>
-          <label className="label">Action</label>
-          <select name="action" defaultValue={sp.action ?? ""} className="select">
-            <option value="">All actions</option>
-            {Object.entries(AUDIT_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">Person</label>
-          <select name="user" defaultValue={sp.user ?? ""} className="select">
-            <option value="">Everyone</option>
-            {actors.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">From</label>
-          <input type="date" name="from" defaultValue={sp.from} className="input" />
-        </div>
-        <div>
-          <label className="label">To</label>
-          <input type="date" name="to" defaultValue={sp.to} className="input" />
-        </div>
-        <div className="flex gap-2">
-          <button className="btn btn-primary">Filter</button>
-          <Link href="/settings/audit" className="btn btn-ghost">Clear</Link>
-        </div>
-      </form>
-      <div className="card overflow-hidden">
+      <Card>
+        <AuditFilters
+          initial={sp}
+          actions={Object.entries(AUDIT_LABELS).map(([value, label]) => ({ value, label }))}
+          actors={actors.map((a) => ({ value: a.id, label: a.name }))}
+        />
+      </Card>
+      <Card padding={0}>
         {events.length === 0 ? (
           <EmptyState title="No matching events" />
         ) : (
-          <>
-            <div className="list-head hidden grid-cols-[150px_180px_1fr_160px] gap-4 px-6 py-3 md:grid">
-              <span>When</span>
-              <span>Who</span>
-              <span>What</span>
-              <span>Brand</span>
-            </div>
-            {events.map((e) => (
-              <div key={e.id} className="list-row grid grid-cols-1 gap-1 px-6 py-3 text-[13px] md:grid-cols-[150px_180px_1fr_160px] md:gap-4">
-                <span className="text-ink-2">{fmtDateTime(e.at)}</span>
-                <span className="font-medium">{e.actor?.name ?? "System"}</span>
-                <span>
-                  <span className="font-semibold">{AUDIT_LABELS[e.action] ?? e.action}</span>
-                  {e.metadata && typeof e.metadata === "object" && <span className="ml-2 font-mono text-[11.5px] text-muted">{summarise(e.metadata as Record<string, unknown>)}</span>}
-                </span>
-                <span className="flex items-center gap-1.5 text-ink-2">
-                  {e.brandId && brands[e.brandId] ? (
-                    <>
-                      <BrandDot color={brands[e.brandId].color} size={7} /> {brands[e.brandId].name}
-                    </>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </span>
-              </div>
-            ))}
-          </>
+          <Table hasHover density="compact">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>When</TableHeaderCell>
+                <TableHeaderCell>Who</TableHeaderCell>
+                <TableHeaderCell>What</TableHeaderCell>
+                <TableHeaderCell>Brand</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {events.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell>
+                    <Text color="secondary">{fmtDateTime(e.at)}</Text>
+                  </TableCell>
+                  <TableCell>
+                    <Text weight="medium">{e.actor?.name ?? "System"}</Text>
+                  </TableCell>
+                  <TableCell>
+                    <VStack gap={0.5}>
+                      <Text weight="semibold">{AUDIT_LABELS[e.action] ?? e.action}</Text>
+                      {e.metadata && typeof e.metadata === "object" && <Code color="secondary">{summarise(e.metadata as Record<string, unknown>)}</Code>}
+                    </VStack>
+                  </TableCell>
+                  <TableCell>
+                    {e.brandId && brands[e.brandId] ? (
+                      <HStack gap={1.5} align="center">
+                        <BrandDot color={brands[e.brandId].color} size={7} />
+                        <Text color="secondary">{brands[e.brandId].name}</Text>
+                      </HStack>
+                    ) : (
+                      <Text color="secondary">—</Text>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-      </div>
-    </>
+      </Card>
+    </VStack>
   );
 }
 

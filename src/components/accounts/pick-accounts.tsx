@@ -2,12 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
 import type { Platform } from "@prisma/client";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { cancelConnect, confirmConnect } from "@/actions/connect";
 import { PLATFORMS } from "@/lib/platforms";
 import { toast } from "@/lib/toast";
-import { Pill, PlatformIcon, cn } from "@/components/ui";
+import { Pill, PlatformIcon } from "@/components/ui";
 
 export type Choice = { key: string; platform: Platform; name: string; handle: string | null; avatarUrl: string | null; state: "new" | "reconnect" | "other" };
 
@@ -20,27 +24,34 @@ export function PickAccounts({ pendingId, choices, brandName }: { pendingId: str
 
   return (
     <>
-      <div className="card overflow-hidden">
-        {choices.map((c) => {
-          const blocked = c.state === "other";
-          return (
-            <label key={c.key} className={cn("list-row flex items-center gap-3.5 px-6 py-3.5", blocked ? "opacity-55" : "cursor-pointer")}>
-              <input type="checkbox" className="h-4 w-4 accent-[#2563EB]" checked={picked.includes(c.key)} disabled={blocked || pending} onChange={() => toggle(c.key)} />
-              <PlatformIcon platform={c.platform} size={34} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold">{c.name}</span>
-                <span className="block truncate text-[12px] text-muted">{c.handle ?? PLATFORMS[c.platform].accountType}</span>
-              </span>
-              {c.state === "reconnect" && <Pill tone="blue">Already on {brandName}</Pill>}
-              {blocked && <Pill tone="slate">On another brand</Pill>}
-            </label>
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap gap-2.5">
-        <button
-          className="btn btn-primary"
-          disabled={pending || picked.length === 0}
+      <Card padding={0}>
+        <List hasDividers>
+          {choices.map((c) => {
+            const blocked = c.state === "other";
+            return (
+              <ListItem
+                key={c.key}
+                isDisabled={blocked || pending}
+                startContent={
+                  <HStack gap={3} align="center">
+                    <CheckboxInput label={`Connect ${c.name}`} isLabelHidden value={picked.includes(c.key)} isDisabled={blocked || pending} onChange={() => toggle(c.key)} />
+                    <PlatformIcon platform={c.platform} size={34} />
+                  </HStack>
+                }
+                label={c.name}
+                description={c.handle ?? PLATFORMS[c.platform].accountType}
+                endContent={c.state === "reconnect" ? <Pill tone="blue">Already on {brandName}</Pill> : blocked ? <Pill tone="slate">On another brand</Pill> : undefined}
+              />
+            );
+          })}
+        </List>
+      </Card>
+      <HStack gap={2} wrap="wrap">
+        <Button
+          variant="primary"
+          label={`Connect ${picked.length || ""} ${picked.length === 1 ? "account" : "accounts"}`}
+          isLoading={pending}
+          isDisabled={picked.length === 0}
           onClick={() =>
             start(async () => {
               const r = await confirmConnect(pendingId, picked);
@@ -49,22 +60,19 @@ export function PickAccounts({ pendingId, choices, brandName }: { pendingId: str
               router.push("/accounts");
             })
           }
-        >
-          {pending && <LoaderCircle size={15} className="animate-spin" />} Connect {picked.length || ""} {picked.length === 1 ? "account" : "accounts"}
-        </button>
-        <button
-          className="btn btn-ghost"
-          disabled={pending}
+        />
+        <Button
+          variant="ghost"
+          label="Cancel"
+          isDisabled={pending}
           onClick={() =>
             start(async () => {
               await cancelConnect(pendingId);
               router.push("/accounts");
             })
           }
-        >
-          Cancel
-        </button>
-      </div>
+        />
+      </HStack>
     </>
   );
 }

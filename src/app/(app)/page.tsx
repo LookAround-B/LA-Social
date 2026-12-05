@@ -1,5 +1,15 @@
-import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, FilePen, PlugZap, Send, Share2, XCircle } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { AppIcon } from "@/components/app-icon";
 import { db } from "@/lib/db";
 import { can, getAppContext, idsWith } from "@/lib/access";
 import { AUDIT_LABELS } from "@/lib/audit";
@@ -55,150 +65,196 @@ export default async function DashboardPage() {
 
   if (ctx.brands.length === 0) {
     return (
-      <div className="card">
-        <EmptyState icon={<Share2 size={22} />} title="You don't have access to any brand yet" body="Ask a Super Admin or brand Admin to add you to a brand. Once they do, everything will show up here." />
-      </div>
+      <Card>
+        <EmptyState icon={<AppIcon name="Share2" size="lg" />} title="You don't have access to any brand yet" body="Ask a Super Admin or brand Admin to add you to a brand. Once they do, everything will show up here." />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-[22px]">
+    <VStack gap={6}>
       <PageHeader
         title={`Hello, ${first}`}
-        subtitle={<>Here&apos;s what&apos;s happening across {ctx.brand ? <strong className="font-semibold text-primary">{ctx.brand.name}</strong> : <strong className="font-semibold text-primary">all your brands</strong>}.</>}
-        actions={
-          <Link href="/calendar" className="btn btn-outline">
-            <CalendarClock size={16} /> Open calendar
-          </Link>
+        subtitle={
+          <>
+            Here&apos;s what&apos;s happening across{" "}
+            <Text color="accent" weight="semibold">
+              {ctx.brand ? ctx.brand.name : "all your brands"}
+            </Text>
+            .
+          </>
         }
+        actions={<Button href="/calendar" label="Open calendar" icon={<AppIcon name="CalendarClock" size="sm" />} />}
       />
 
-      <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Scheduled posts" value={scheduled} note="waiting for their slot" icon={<Send size={19} />} tint="rgba(124,58,237,.1)" ink="#7C3AED" />
-        <Stat label="Published · 30 days" value={published30} note="across all platforms" icon={<CheckCircle2 size={19} />} tint="rgba(22,163,74,.1)" ink="#16A34A" />
-        <Stat label="Drafts" value={drafts} note="including returned posts" icon={<FilePen size={19} />} tint="rgba(37,99,235,.1)" ink="#2563EB" />
-        <Stat label="Connected accounts" value={accounts} note={reconnect.length ? `${reconnect.length} need reconnecting` : "all healthy"} icon={<Share2 size={19} />} tint="rgba(14,116,144,.1)" ink="#0E7490" />
-      </div>
+      <Grid columns={{ minWidth: 240, max: 4 }} gap={4}>
+        <Stat label="Scheduled posts" value={scheduled} note="waiting for their slot" icon={<AppIcon name="Send" size="md" />} />
+        <Stat label="Published · 30 days" value={published30} note="across all platforms" icon={<AppIcon name="CheckCircle2" size="md" />} />
+        <Stat label="Drafts" value={drafts} note="including returned posts" icon={<AppIcon name="FilePen" size="md" />} />
+        <Stat label="Connected accounts" value={accounts} note={reconnect.length ? `${reconnect.length} need reconnecting` : "all healthy"} icon={<AppIcon name="Share2" size="md" />} />
+      </Grid>
 
-      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[1.25fr_1fr]">
-        <section className="card card-pad">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-[16px] font-bold">Needs attention</h2>
-              {attentionCount > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 dark:bg-red-950/50">{attentionCount}</span>}
-            </div>
-          </div>
-          {attentionCount === 0 ? (
-            <div className="flex items-center gap-3 rounded-[14px] border border-[#D9F2E3] bg-[#F0FBF4] px-4 py-3.5 text-[13px] text-[#15803D] dark:border-green-900/50 dark:bg-green-950/30 dark:text-green-300">
-              <CheckCircle2 size={18} /> Nothing failed, nothing waiting on you. Good place to be.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {reconnect.map((a) => (
-                <Link key={a.id} href="/accounts" className="flex items-start gap-3 rounded-[12px] border border-red-100 bg-red-50/60 p-3 hover:border-red-200 dark:border-red-900/40 dark:bg-red-950/20">
-                  <PlugZap size={18} className="mt-0.5 shrink-0 text-red-600" />
-                  <div className="min-w-0 flex-1 text-[13px]">
-                    <div className="font-semibold">{PLATFORMS[a.platform].label} · {a.displayName} needs reconnecting</div>
-                    <div className="text-ink-2">{a.brand.name} — scheduled posts for this account are paused.</div>
-                  </div>
-                  <ArrowRight size={15} className="mt-1 text-muted" />
-                </Link>
-              ))}
-              {failed.map((v) => (
-                <Link key={v.id} href={`/posts/${v.postId}`} className="flex items-start gap-3 rounded-[12px] border border-line p-3 hover:border-primary-line">
-                  {v.status === "FAILED" ? <XCircle size={18} className="mt-0.5 shrink-0 text-red-600" /> : <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />}
-                  <div className="min-w-0 flex-1 text-[13px]">
-                    <div className="flex flex-wrap items-center gap-2 font-semibold">
-                      <span className="truncate">{v.post.title}</span>
-                      <StatusPill status={VARIANT_STATUS[v.status]} />
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-ink-2">
-                      <PlatformIcon platform={v.account.platform} size={15} /> {v.account.displayName} · {v.post.brand.name}
-                    </div>
-                    {v.lastError && <div className="mt-1 line-clamp-2 text-[12px] text-muted">{v.lastError}</div>}
-                  </div>
-                  <ArrowRight size={15} className="mt-1 text-muted" />
-                </Link>
-              ))}
-              {awaiting.map((p) => (
-                <Link key={p.id} href={`/posts/${p.id}`} className="flex items-start gap-3 rounded-[12px] border border-[#FCE3BF] bg-[#FFF8EE] p-3 hover:border-amber-300 dark:border-amber-900/40 dark:bg-amber-950/20">
-                  <FilePen size={18} className="mt-0.5 shrink-0 text-amber-600" />
-                  <div className="min-w-0 flex-1 text-[13px]">
-                    <div className="font-semibold">Review &quot;{p.title}&quot;</div>
-                    <div className="text-ink-2">{p.createdBy.name} · {p.brand.name} · waiting {timeAgo(p.updatedAt).replace(" ago", "")}</div>
-                  </div>
-                  <ArrowRight size={15} className="mt-1 text-muted" />
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="card card-pad">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[16px] font-bold">Recent activity</h2>
-            {can(ctx.topRole, "audit.view") && (
-              <Link href="/settings/audit" className="text-[12.5px] font-semibold text-primary">Audit log</Link>
+      <Grid columns={{ minWidth: 420, max: 2 }} gap={4}>
+        <Card>
+          <VStack gap={4}>
+            <HStack gap={2} align="center">
+              <Heading level={2}>Needs attention</Heading>
+              {attentionCount > 0 && <Badge variant="error" label={attentionCount} />}
+            </HStack>
+            {attentionCount === 0 ? (
+              <Banner status="success" title="Nothing failed, nothing waiting on you. Good place to be." />
+            ) : (
+              <List hasDividers edge="flush">
+                {reconnect.map((a) => (
+                  <ListItem
+                    key={a.id}
+                    href="/accounts"
+                    align="start"
+                    startContent={<AppIcon name="PlugZap" size="md" color="error" />}
+                    label={`${PLATFORMS[a.platform].label} · ${a.displayName} needs reconnecting`}
+                    description={`${a.brand.name} — scheduled posts for this account are paused.`}
+                    endContent={<AppIcon name="ArrowRight" size="sm" />}
+                  />
+                ))}
+                {failed.map((v) => (
+                  <ListItem
+                    key={v.id}
+                    href={`/posts/${v.postId}`}
+                    align="start"
+                    startContent={v.status === "FAILED" ? <AppIcon name="XCircle" size="md" color="error" /> : <AppIcon name="AlertTriangle" size="md" color="warning" />}
+                    label={
+                      <HStack gap={2} align="center" wrap="wrap">
+                        <Text weight="semibold" maxLines={1}>
+                          {v.post.title}
+                        </Text>
+                        <StatusPill status={VARIANT_STATUS[v.status]} />
+                      </HStack>
+                    }
+                    description={
+                      <VStack gap={1}>
+                        <HStack gap={1.5} align="center">
+                          <PlatformIcon platform={v.account.platform} size={15} />
+                          <Text type="supporting">
+                            {v.account.displayName} · {v.post.brand.name}
+                          </Text>
+                        </HStack>
+                        {v.lastError && (
+                          <Text type="supporting" maxLines={2}>
+                            {v.lastError}
+                          </Text>
+                        )}
+                      </VStack>
+                    }
+                    endContent={<AppIcon name="ArrowRight" size="sm" />}
+                  />
+                ))}
+                {awaiting.map((p) => (
+                  <ListItem
+                    key={p.id}
+                    href={`/posts/${p.id}`}
+                    align="start"
+                    startContent={<AppIcon name="FilePen" size="md" color="warning" />}
+                    label={`Review "${p.title}"`}
+                    description={`${p.createdBy.name} · ${p.brand.name} · waiting ${timeAgo(p.updatedAt).replace(" ago", "")}`}
+                    endContent={<AppIcon name="ArrowRight" size="sm" />}
+                  />
+                ))}
+              </List>
             )}
-          </div>
-          {activity.length === 0 ? (
-            <p className="text-[13px] text-muted">Nothing has happened here yet.</p>
-          ) : (
-            <ul className="space-y-1">
-              {activity.map((a) => (
-                <li key={a.id} className="flex gap-3 py-2">
-                  {a.actor ? <Initials name={a.actor.name} size={30} /> : <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"><Send size={14} /></span>}
-                  <div className="min-w-0 flex-1 text-[13px] leading-snug">
-                    <span className="font-semibold">{a.actor?.name ?? "Publisher"}</span>{" "}
-                    <span className="text-ink-2">{(AUDIT_LABELS[a.action] ?? a.action).toLowerCase()}</span>{" "}
-                    {typeof a.metadata === "object" && a.metadata && "title" in a.metadata ? <span className="font-medium">&quot;{String(a.metadata.title)}&quot;</span> : null}
-                    {typeof a.metadata === "object" && a.metadata && "platform" in a.metadata ? <span className="text-ink-2"> on {PLATFORMS[a.metadata.platform as keyof typeof PLATFORMS]?.label}</span> : null}
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted">
-                      {a.brandId && brandNames[a.brandId] && <><BrandDot color={brandNames[a.brandId].color} size={7} /> {brandNames[a.brandId].name} ·</>} {timeAgo(a.at)}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+          </VStack>
+        </Card>
 
-      <section className="card overflow-hidden">
-        <div className="flex items-center justify-between px-6 pb-3 pt-5">
-          <div>
-            <h2 className="text-[16px] font-bold">Coming up this week</h2>
-            <p className="text-[12.5px] text-muted">Times shown in {tz === "Asia/Kolkata" ? "IST" : tz}</p>
-          </div>
-          <Link href="/posts" className="text-[12.5px] font-semibold text-primary">All posts</Link>
-        </div>
+        <Card>
+          <VStack gap={4}>
+            <HStack justify="between" align="center">
+              <Heading level={2}>Recent activity</Heading>
+              {can(ctx.topRole, "audit.view") && <Link href="/settings/audit">Audit log</Link>}
+            </HStack>
+            {activity.length === 0 ? (
+              <Text color="secondary">Nothing has happened here yet.</Text>
+            ) : (
+              <List edge="flush">
+                {activity.map((a) => (
+                  <ListItem
+                    key={a.id}
+                    align="start"
+                    startContent={a.actor ? <Initials name={a.actor.name} size={32} /> : <AppIcon name="Send" size="sm" color="accent" />}
+                    label={
+                      <Text>
+                        <Text weight="semibold">{a.actor?.name ?? "Publisher"}</Text>{" "}
+                        <Text color="secondary">{(AUDIT_LABELS[a.action] ?? a.action).toLowerCase()}</Text>{" "}
+                        {typeof a.metadata === "object" && a.metadata && "title" in a.metadata ? <Text weight="medium">&quot;{String(a.metadata.title)}&quot;</Text> : null}
+                        {typeof a.metadata === "object" && a.metadata && "platform" in a.metadata ? (
+                          <Text color="secondary"> on {PLATFORMS[a.metadata.platform as keyof typeof PLATFORMS]?.label}</Text>
+                        ) : null}
+                      </Text>
+                    }
+                    description={
+                      <HStack gap={1.5} align="center">
+                        {a.brandId && brandNames[a.brandId] && (
+                          <>
+                            <BrandDot color={brandNames[a.brandId].color} size={7} />
+                            <Text type="supporting">{brandNames[a.brandId].name} ·</Text>
+                          </>
+                        )}
+                        <Text type="supporting">{timeAgo(a.at)}</Text>
+                      </HStack>
+                    }
+                  />
+                ))}
+              </List>
+            )}
+          </VStack>
+        </Card>
+      </Grid>
+
+      <Card padding={0}>
+        <HStack justify="between" align="center" padding={4}>
+          <VStack gap={0}>
+            <Heading level={2}>Coming up this week</Heading>
+            <Text type="supporting">Times shown in {tz === "Asia/Kolkata" ? "IST" : tz}</Text>
+          </VStack>
+          <Link href="/posts">All posts</Link>
+        </HStack>
         {upcoming.length === 0 ? (
-          <EmptyState icon={<CalendarClock size={22} />} title="Nothing scheduled for the next 7 days" body="Gaps hurt reach. Plan something from the calendar." action={<Link href="/posts/new" className="btn btn-primary">Create a post</Link>} />
+          <EmptyState
+            icon={<AppIcon name="CalendarClock" size="lg" />}
+            title="Nothing scheduled for the next 7 days"
+            body="Gaps hurt reach. Plan something from the calendar."
+            action={<Button href="/posts/new" variant="primary" label="Create a post" />}
+          />
         ) : (
-          <div>
+          <List hasDividers>
             {upcoming.map((p) => (
-              <Link key={p.id} href={`/posts/${p.id}`} className="list-row flex items-center gap-4 px-6 py-3.5">
-                <PostThumb asset={p.media[0]?.asset} contentType={p.contentType} color={p.brand.color} size={44} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-semibold">{p.title}</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                    <BrandDot color={p.brand.color} size={7} /> {p.brand.name}
-                  </div>
-                </div>
-                <div className="hidden items-center gap-1 sm:flex">
-                  {p.variants.map((v) => (
-                    <PlatformIcon key={v.id} platform={v.account.platform} size={20} />
-                  ))}
-                </div>
-                <div className="w-[130px] text-right text-[12.5px] font-medium text-ink-2">{fmtDateTime(p.scheduledAt ?? p.variants[0]?.publishAt, p.brand.timezone)}</div>
-                <div className="hidden w-[130px] justify-end md:flex">
-                  <StatusPill status={postDisplayStatus(p, p.variants)} />
-                </div>
-              </Link>
+              <ListItem
+                key={p.id}
+                href={`/posts/${p.id}`}
+                startContent={<PostThumb asset={p.media[0]?.asset} contentType={p.contentType} color={p.brand.color} size={44} />}
+                label={p.title}
+                description={
+                  <HStack gap={1.5} align="center">
+                    <BrandDot color={p.brand.color} size={7} />
+                    <Text type="supporting">{p.brand.name}</Text>
+                  </HStack>
+                }
+                endContent={
+                  <HStack gap={4} align="center">
+                    <HStack gap={1}>
+                      {p.variants.map((v) => (
+                        <PlatformIcon key={v.id} platform={v.account.platform} size={20} />
+                      ))}
+                    </HStack>
+                    <Text type="supporting" weight="medium">
+                      {fmtDateTime(p.scheduledAt ?? p.variants[0]?.publishAt, p.brand.timezone)}
+                    </Text>
+                    <StatusPill status={postDisplayStatus(p, p.variants)} />
+                  </HStack>
+                }
+              />
             ))}
-          </div>
+          </List>
         )}
-      </section>
-    </div>
+      </Card>
+    </VStack>
   );
 }

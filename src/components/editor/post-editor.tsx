@@ -2,34 +2,44 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Clock,
-  Hash,
-  ImagePlus,
-  Lock,
-  LoaderCircle,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock, Hash, ImagePlus, Lock, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { DateTimeInput, type ISODateTimeString } from "@astryxdesign/core/DateTimeInput";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Field } from "@astryxdesign/core/Field";
+import { Grid, GridSpan } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Section } from "@astryxdesign/core/Section";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { ContentType } from "@prisma/client";
 import { savePost, type PostInputT } from "@/actions/posts";
 import type { LibraryAsset } from "@/actions/media";
 import { CONTENT_TYPES, PLATFORMS, defaultFormat, formatsFor, supports } from "@/lib/platforms";
 import { countHashtags, validateVariant, type Issue } from "@/lib/validation";
 import { VARIANT_STATUS } from "@/lib/status";
-import { BrandDot, PlatformIcon, Pill, cn } from "@/components/ui";
+import { BrandDot, PlatformIcon, Pill } from "@/components/ui";
 import { LibraryModal } from "./library-modal";
 import { Preview } from "./preview";
 import type { EditorBrand, EditorPost, EditorVariant } from "./types";
 import { toast } from "@/lib/toast";
+import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 const FROZEN = ["PUBLISHED", "CANCELLED"];
 
@@ -174,265 +184,332 @@ export function PostEditor({
   const secondaryLabel = isNew || status === "DRAFT" || status === "REJECTED" ? "Save draft" : "Save changes";
 
   return (
-    <div className="pb-24">
-      {readOnly && readOnlyReason && (
-        <div className="mb-4 flex items-center gap-2.5 rounded-[14px] border border-line bg-surface-alt px-4 py-3 text-[13px] text-ink-2">
-          <Lock size={15} /> {readOnlyReason}
-        </div>
+    <VStack gap={4}>
+      {readOnly && readOnlyReason && <Banner status="info" icon={<Icon icon={Lock} size="sm" />} title={readOnlyReason} />}
+
+      {/* ── Action bar (top, so it is always in reach) ─────────────── */}
+      {!readOnly && (
+            <Card padding={3}>
+              <HStack gap={3} align="center" wrap="wrap">
+                <StackItem size="fill">
+                  {errorCount > 0 ? (
+                    <HStack gap={1.5} align="center">
+                      <Icon icon={AlertCircle} size="sm" color="error" />
+                      <Text weight="medium">
+                        {errorCount} thing{errorCount === 1 ? "" : "s"} to fix before this can go out
+                      </Text>
+                    </HStack>
+                  ) : post.variants.length === 0 ? (
+                    <Text color="secondary">Pick at least one account.</Text>
+                  ) : status === "READY_FOR_REVIEW" ? (
+                    <HStack gap={1.5} align="center">
+                      <Icon icon={Clock} size="sm" color="warning" />
+                      <Text weight="medium">
+                        Waiting for review — edits are fine.
+                      </Text>
+                    </HStack>
+                  ) : status === "SCHEDULED" && brand.approvalRequired ? (
+                    <HStack gap={1.5} align="center">
+                      <Icon icon={RotateCcw} size="sm" color="secondary" />
+                      <Text color="secondary">Saving changes sends this back for review.</Text>
+                    </HStack>
+                  ) : (
+                    <HStack gap={1.5} align="center">
+                      <Icon icon={CheckCircle2} size="sm" color="success" />
+                      <Text weight="medium">
+                        Ready for {post.variants.length} platform{post.variants.length === 1 ? "" : "s"}
+                      </Text>
+                    </HStack>
+                  )}
+                </StackItem>
+                <Button label={secondaryLabel} isLoading={saving} isDisabled={!post.title.trim()} onClick={() => save("save")} />
+                {primary && (
+                  <Button
+                    variant="primary"
+                    label={primary.label}
+                    isDisabled={
+                      saving ||
+                      errorCount > 0 ||
+                      post.variants.length === 0 ||
+                      !post.title.trim() ||
+                      (primary.intent === "schedule" && !post.scheduledAt && post.variants.some((v) => !v.publishAt && !(v.status && FROZEN.includes(v.status))))
+                    }
+                    tooltip={primary.intent === "schedule" && !post.scheduledAt ? "Pick a publish time first" : undefined}
+                    onClick={() => save(primary.intent)}
+                  />
+                )}
+              </HStack>
+            </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[1.12fr_1fr]">
+
+      <Grid columns={{ minWidth: 480, max: 2 }} gap={4} align="start">
         {/* ── Compose ─────────────────────────────────────────── */}
-        <section className="card card-pad space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_200px]">
-            <div>
-              <label className="label" htmlFor="title">Working title</label>
-              <input id="title" className="input" value={post.title} disabled={disabled} maxLength={140} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Monsoon escapes — hero carousel" />
-              <p className="hint">Internal only — never published.</p>
-            </div>
-            <div>
-              <label className="label" htmlFor="brand">Brand</label>
+        <Card>
+          <VStack gap={5}>
+            <Grid columns={{ minWidth: 220, max: 2 }} gap={4}>
+              <TextInput
+                label="Working title"
+                description="Internal only — never published."
+                value={post.title}
+                isDisabled={disabled}
+                onChange={(title) => set({ title: title.slice(0, 140) })}
+                placeholder="e.g. Monsoon escapes — hero carousel"
+              />
               {isNew && brands.length > 1 ? (
-                <select id="brand" className="select" value={post.brandId} onChange={(e) => changeBrand(e.target.value)}>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
+                <Selector
+                  label="Brand"
+                  description={brand.approvalRequired ? "Needs approval before it can be scheduled." : "No approval step for this brand."}
+                  value={post.brandId}
+                  onChange={(v) => v && changeBrand(v)}
+                  options={brands.map((b) => ({ value: b.id, label: b.name }))}
+                />
               ) : (
-                <div className="input flex items-center gap-2" aria-readonly>
-                  <BrandDot color={brand.color} /> {brand.name}
-                </div>
+                <Field label="Brand" inputID="brand" description={brand.approvalRequired ? "Needs approval before it can be scheduled." : "No approval step for this brand."}>
+                  <HStack gap={2} align="center" paddingBlock={2}>
+                    <BrandDot color={brand.color} />
+                    <Text id="brand">{brand.name}</Text>
+                  </HStack>
+                </Field>
               )}
-              <p className="hint">{brand.approvalRequired ? "Needs approval before it can be scheduled." : "No approval step for this brand."}</p>
-            </div>
-          </div>
+            </Grid>
 
-          <div>
-            <span className="label">What are you posting?</span>
-            <div className="segmented">
-              {CONTENT_TYPES.map((t) => (
-                <button key={t.id} type="button" className="tab" data-active={post.contentType === t.id} disabled={disabled} onClick={() => changeType(t.id)} title={t.hint}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <span className="label">Publish to</span>
-            {brand.accounts.length === 0 ? (
-              <p className="rounded-[12px] border border-dashed border-line px-4 py-3 text-[13px] text-ink-2">
-                {brand.name} has no connected accounts yet. An admin can add them under <strong>Social accounts</strong>.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {brand.accounts.map((a) => {
-                  const on = post.variants.some((v) => v.accountId === a.id);
-                  const ok = supports(a.platform, post.contentType);
-                  const frozen = post.variants.find((v) => v.accountId === a.id)?.status;
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      disabled={disabled || (!ok && !on) || a.status === "DISCONNECTED" || (!!frozen && FROZEN.includes(frozen))}
-                      onClick={() => toggleAccount(a.id)}
-                      title={!ok ? `${PLATFORMS[a.platform].label} can't publish ${post.contentType.toLowerCase()} posts` : a.displayName}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3 text-[12.5px] font-medium transition disabled:opacity-45",
-                        on ? "border-primary bg-primary-soft text-ink" : "border-line bg-surface text-ink-2 hover:border-primary-line",
-                      )}
-                    >
-                      <PlatformIcon platform={a.platform} size={22} />
-                      <span className="max-w-[150px] truncate">{a.displayName}</span>
-                      {a.isSimulated && <span className="rounded bg-line-soft px-1 text-[9.5px] font-bold uppercase tracking-wide text-muted">Sandbox</span>}
-                      {a.status === "NEEDS_RECONNECTION" && <AlertTriangle size={13} className="text-warning" />}
-                      {on && <CheckCircle2 size={14} className="text-primary" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {needsMedia && (
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="label mb-0">{post.contentType === "VIDEO" ? "Video" : post.contentType === "CAROUSEL" ? "Images (in order)" : "Image"}</span>
-                {post.media.length > 0 && !disabled && (
-                  <button type="button" className="text-[12px] font-semibold text-primary" onClick={() => setLibrary("media")}>
-                    Change
-                  </button>
-                )}
-              </div>
-              {post.media.length === 0 ? (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setLibrary("media")}
-                  className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[14px] border-2 border-dashed border-line px-4 py-8 text-[13px] text-ink-2 transition hover:border-primary-line hover:bg-primary-soft/40"
-                >
-                  <ImagePlus size={22} className="text-primary" />
-                  <span className="font-semibold text-ink">Add from library or upload</span>
-                  <span className="text-[12px] text-muted">{post.contentType === "VIDEO" ? "MP4, MOV or WebM" : "JPG, PNG, WebP or GIF"}</span>
-                </button>
-              ) : (
-                <div className="flex flex-wrap gap-2.5">
-                  {post.media.map((m, i) => (
-                    <div key={m.id} className="group relative h-[92px] w-[92px] overflow-hidden rounded-[12px] border border-line bg-surface-alt">
-                      {m.kind === "IMAGE" ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- user media preview
-                        <img src={m.url} alt={m.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <video src={m.url} muted preload="metadata" className="h-full w-full object-cover" />
-                      )}
-                      {!disabled && (
-                        <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent p-1 opacity-0 transition group-hover:opacity-100">
-                          <button type="button" aria-label="Move left" className="rounded bg-white/90 p-0.5 text-[#13152B] disabled:opacity-0" disabled={i === 0} onClick={() => set({ media: move(post.media, i, -1) })}>
-                            <ArrowLeft size={13} />
-                          </button>
-                          <button type="button" aria-label="Remove" className="rounded bg-white/90 p-0.5 text-red-600" onClick={() => set({ media: post.media.filter((x) => x.id !== m.id) })}>
-                            <Trash2 size={13} />
-                          </button>
-                          <button type="button" aria-label="Move right" className="rounded bg-white/90 p-0.5 text-[#13152B] disabled:opacity-0" disabled={i === post.media.length - 1} onClick={() => set({ media: move(post.media, i, 1) })}>
-                            <ArrowRight size={13} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {post.contentType === "CAROUSEL" && !disabled && (
-                    <button type="button" onClick={() => setLibrary("media")} className="flex h-[92px] w-[92px] items-center justify-center rounded-[12px] border-2 border-dashed border-line text-primary hover:border-primary-line">
-                      <ImagePlus size={20} />
-                    </button>
-                  )}
-                </div>
-              )}
-              {post.contentType === "VIDEO" && post.variants.some((v) => accountById.get(v.accountId)?.platform === "YOUTUBE") && (
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="text-[12.5px] text-ink-2">YouTube thumbnail:</span>
-                  {post.thumbnail ? (
-                    <span className="flex items-center gap-2 text-[12.5px] font-medium">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- user media preview */}
-                      <img src={post.thumbnail.url} alt="" className="h-9 w-16 rounded-md object-cover" />
-                      {!disabled && (
-                        <button type="button" className="text-muted hover:text-danger" onClick={() => set({ thumbnail: null })} aria-label="Remove thumbnail">
-                          <X size={14} />
-                        </button>
-                      )}
-                    </span>
-                  ) : (
-                    <button type="button" disabled={disabled} className="btn btn-outline btn-sm" onClick={() => setLibrary("thumbnail")}>
-                      Choose image
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {post.contentType === "LINK" && (
-            <div>
-              <label className="label" htmlFor="link">Link</label>
-              <input id="link" type="url" className="input" value={post.linkUrl} disabled={disabled} onChange={(e) => set({ linkUrl: e.target.value })} placeholder="https://golookaround.com/…" />
-            </div>
-          )}
-
-          <div>
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <label className="label mb-0" htmlFor="caption">Caption</label>
-              <div className="flex items-center gap-1.5">
-                {brand.defaultHashtags.length > 0 && !disabled && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ baseCaption: `${post.baseCaption.trimEnd()}\n\n${brand.defaultHashtags.join(" ")}`.trimStart() })}>
-                    <Hash size={13} /> Brand hashtags
-                  </button>
-                )}
-                <button type="button" className="btn btn-ghost btn-sm" disabled title="AI caption help arrives in a later phase (AI-01, AI-02)">
-                  <Sparkles size={13} /> AI assist <span className="text-[10px] uppercase text-muted">soon</span>
-                </button>
-              </div>
-            </div>
-            <textarea
-              id="caption"
-              className="textarea min-h-[150px]"
-              value={post.baseCaption}
-              disabled={disabled}
-              onChange={(e) => set({ baseCaption: e.target.value })}
-              placeholder="Write once here. Each platform uses this unless you customise it on the right."
-            />
-            <div className="mt-1.5 flex justify-between text-[11.5px] text-muted">
-              <span>{hashtagCount} hashtag{hashtagCount === 1 ? "" : "s"}</span>
-              <span>{post.baseCaption.length.toLocaleString("en-IN")} characters</span>
-            </div>
-          </div>
-
-          {brand.guidelines && (
-            <details className="rounded-[12px] border border-line bg-surface-alt px-4 py-2.5 text-[13px]">
-              <summary className="flex cursor-pointer items-center gap-2 font-semibold">
-                <BookOpen size={14} className="text-primary" /> {brand.name} guidelines
-              </summary>
-              <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink-2">{brand.guidelines}</p>
-            </details>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="when">
-                Publish time <span className="font-normal text-muted">({brand.tzLabel})</span>
-              </label>
-              <input id="when" type="datetime-local" className="input" value={post.scheduledAt ?? ""} min={minTime} disabled={disabled} onChange={(e) => set({ scheduledAt: e.target.value || null })} />
-              <p className="hint">Each platform can have its own time on the right.</p>
-            </div>
-            <div>
-              <label className="label" htmlFor="campaign">Campaign</label>
-              <input id="campaign" className="input" list="campaigns" value={post.campaign} disabled={disabled} maxLength={80} onChange={(e) => set({ campaign: e.target.value })} placeholder="Optional — groups results later" />
-              <datalist id="campaigns">
-                {brand.campaigns.map((c) => (
-                  <option key={c} value={c} />
+            <Field label="What are you posting?" inputID="content-type" isGroupLabel>
+              <SegmentedControl label="What are you posting?" value={post.contentType} isDisabled={disabled} onChange={(v) => changeType(v as ContentType)}>
+                {CONTENT_TYPES.map((t) => (
+                  <SegmentedControlItem key={t.id} value={t.id} label={t.label} />
                 ))}
-              </datalist>
-            </div>
-          </div>
+              </SegmentedControl>
+            </Field>
 
-          <div>
-            <label className="label" htmlFor="notes">Notes for the team</label>
-            <textarea id="notes" className="textarea min-h-[64px]" value={post.notes} disabled={disabled} onChange={(e) => set({ notes: e.target.value })} placeholder="Context for reviewers. Never published." />
-          </div>
-        </section>
+            <Field label="Publish to" inputID="publish-to" isGroupLabel>
+              {brand.accounts.length === 0 ? (
+                <Banner
+                  status="info"
+                  title={
+                    <>
+                      {brand.name} has no connected accounts yet. An admin can add them under <strong>Social accounts</strong>.
+                    </>
+                  }
+                />
+              ) : (
+                <HStack gap={2} wrap="wrap">
+                  {brand.accounts.map((a) => {
+                    const on = post.variants.some((v) => v.accountId === a.id);
+                    const ok = supports(a.platform, post.contentType);
+                    const frozen = post.variants.find((v) => v.accountId === a.id)?.status;
+                    return (
+                      <ToggleButton
+                        key={a.id}
+                        label={a.displayName}
+                        isPressed={on}
+                        isDisabled={disabled || (!ok && !on) || a.status === "DISCONNECTED" || (!!frozen && FROZEN.includes(frozen))}
+                        onPressedChange={() => toggleAccount(a.id)}
+                        tooltip={!ok ? `${PLATFORMS[a.platform].label} can't publish ${post.contentType.toLowerCase()} posts` : a.displayName}
+                        icon={<PlatformIcon platform={a.platform} size={20} />}
+                      >
+                        <HStack as="span" gap={1.5} align="center">
+                          <Text maxLines={1}>{a.displayName}</Text>
+                          {a.isSimulated && <Badge label="Sandbox" />}
+                          {a.status === "NEEDS_RECONNECTION" && <Icon icon={AlertTriangle} size="xsm" color="warning" />}
+                          {on && <Icon icon={CheckCircle2} size="sm" color="accent" />}
+                        </HStack>
+                      </ToggleButton>
+                    );
+                  })}
+                </HStack>
+              )}
+            </Field>
+
+            {needsMedia && (
+              <VStack gap={2}>
+                <HStack justify="between" align="center">
+                  <Text weight="semibold">{post.contentType === "VIDEO" ? "Video" : post.contentType === "CAROUSEL" ? "Images (in order)" : "Image"}</Text>
+                  {post.media.length > 0 && !disabled && <Button size="sm" variant="ghost" label="Change" onClick={() => setLibrary("media")} />}
+                </HStack>
+                {post.media.length === 0 ? (
+<ClickableCard label="Add media from library or upload" variant="muted" isDisabled={disabled} onClick={() => setLibrary("media")} padding={8}>
+                    <VStack gap={1.5} align="center">
+                      <Icon icon={ImagePlus} size="lg" color="accent" />
+                      <Text weight="semibold">Add from library or upload</Text>
+                      <Text type="supporting">{post.contentType === "VIDEO" ? "MP4, MOV or WebM" : "JPG, PNG, WebP or GIF"}</Text>
+                    </VStack>
+                  </ClickableCard>
+                ) : (
+                  <HStack gap={2} wrap="wrap">
+                    {post.media.map((m, i) => (
+                      <VStack key={m.id} gap={1} width={92}>
+                        <Card padding={0}>
+                          <AspectRatio ratio={1} fit="cover">
+                            {m.kind === "IMAGE" ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- user media preview
+                              <img src={m.url} alt={m.name} />
+                            ) : (
+                              <video src={m.url} muted preload="metadata" aria-label={m.name} />
+                            )}
+                          </AspectRatio>
+                        </Card>
+                        {!disabled && (
+                          <HStack justify="between">
+                            <IconButton size="sm" label="Move left" icon={<Icon icon={ArrowLeft} size="xsm" />} isDisabled={i === 0} onClick={() => set({ media: move(post.media, i, -1) })} />
+                            <IconButton size="sm" variant="destructive" label="Remove" icon={<Icon icon={Trash2} size="xsm" />} onClick={() => set({ media: post.media.filter((x) => x.id !== m.id) })} />
+                            <IconButton size="sm" label="Move right" icon={<Icon icon={ArrowRight} size="xsm" />} isDisabled={i === post.media.length - 1} onClick={() => set({ media: move(post.media, i, 1) })} />
+                          </HStack>
+                        )}
+                      </VStack>
+                    ))}
+                    {post.contentType === "CAROUSEL" && !disabled && (
+<IconButton label="Add images" size="lg" icon={<Icon icon={ImagePlus} size="md" />} onClick={() => setLibrary("media")} />
+                    )}
+                  </HStack>
+                )}
+                {post.contentType === "VIDEO" && post.variants.some((v) => accountById.get(v.accountId)?.platform === "YOUTUBE") && (
+                  <HStack gap={3} align="center">
+                    <Text type="supporting">YouTube thumbnail:</Text>
+                    {post.thumbnail ? (
+                      <HStack gap={2} align="center">
+                        <VStack width={64}>
+                          <AspectRatio ratio={16 / 9} fit="cover">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- user media preview */}
+                            <img src={post.thumbnail.url} alt="" />
+                          </AspectRatio>
+                        </VStack>
+                        {!disabled && <IconButton variant="ghost" size="sm" label="Remove thumbnail" icon={<Icon icon={X} size="sm" />} onClick={() => set({ thumbnail: null })} />}
+                      </HStack>
+                    ) : (
+                      <Button size="sm" label="Choose image" isDisabled={disabled} onClick={() => setLibrary("thumbnail")} />
+                    )}
+                  </HStack>
+                )}
+              </VStack>
+            )}
+
+            {post.contentType === "LINK" && <TextInput label="Link" type="url" value={post.linkUrl} isDisabled={disabled} onChange={(linkUrl) => set({ linkUrl })} placeholder="https://golookaround.com/…" />}
+
+            <VStack gap={1.5}>
+              <HStack gap={2} justify="between" align="center" wrap="wrap">
+                <Text weight="semibold">Caption</Text>
+                <HStack gap={1.5} align="center">
+                  {brand.defaultHashtags.length > 0 && !disabled && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      label="Brand hashtags"
+                      icon={<Icon icon={Hash} size="xsm" />}
+                      onClick={() => set({ baseCaption: `${post.baseCaption.trimEnd()}\n\n${brand.defaultHashtags.join(" ")}`.trimStart() })}
+                    />
+                  )}
+                  <Button size="sm" variant="ghost" label="AI assist" icon={<Icon icon={Sparkles} size="xsm" />} isDisabled tooltip="AI caption help arrives in a later phase (AI-01, AI-02)" endContent={<Badge label="Soon" />} />
+                </HStack>
+              </HStack>
+              <TextArea
+                label="Caption"
+                isLabelHidden
+                rows={6}
+                value={post.baseCaption}
+                isDisabled={disabled}
+                onChange={(baseCaption) => set({ baseCaption })}
+                placeholder="Write once here. Each platform uses this unless you customise it on the right."
+              />
+              <HStack justify="between">
+                <Text type="supporting">
+                  {hashtagCount} hashtag{hashtagCount === 1 ? "" : "s"}
+                </Text>
+                <Text type="supporting">{post.baseCaption.length.toLocaleString("en-IN")} characters</Text>
+              </HStack>
+            </VStack>
+
+            {brand.guidelines && (
+              <Card variant="muted" padding={3}>
+                <Collapsible
+                  defaultIsOpen={false}
+                  trigger={
+                    <HStack gap={2} align="center">
+                      <Icon icon={BookOpen} size="sm" color="accent" />
+                      <Text weight="semibold">{brand.name} guidelines</Text>
+                    </HStack>
+                  }
+                >
+                  <VStack gap={0} paddingBlockStart={2}>
+                    {brand.guidelines.split("\n").map((line, n) => (
+                      <Text key={n} color="secondary" display="block">
+                        {line || "\u00a0"}
+                      </Text>
+                    ))}
+                  </VStack>
+                </Collapsible>
+              </Card>
+            )}
+
+            <Grid columns={{ minWidth: 240, max: 2 }} gap={4}>
+              <DateTimeInput
+                label={`Publish time (${brand.tzLabel})`}
+                description="Each platform can have its own time on the right."
+                value={(post.scheduledAt ?? undefined) as ISODateTimeString | undefined}
+                min={minTime as ISODateTimeString}
+                isDisabled={disabled}
+                hasClear
+                onChange={(v) => set({ scheduledAt: v ?? null })}
+              />
+              <VStack gap={1.5}>
+                <TextInput
+                  label="Campaign"
+                  isOptional
+                  description="Groups results later."
+                  value={post.campaign}
+                  isDisabled={disabled}
+                  onChange={(campaign) => set({ campaign: campaign.slice(0, 80) })}
+                />
+                {!disabled && brand.campaigns.length > 0 && (
+                  <HStack gap={1} wrap="wrap">
+                    {brand.campaigns.map((c) => (
+                      <Token key={c} size="sm" label={c} onClick={() => set({ campaign: c })} />
+                    ))}
+                  </HStack>
+                )}
+              </VStack>
+            </Grid>
+
+            <TextArea label="Notes for the team" rows={2} value={post.notes} isDisabled={disabled} onChange={(notes) => set({ notes })} placeholder="Context for reviewers. Never published." />
+          </VStack>
+        </Card>
 
         {/* ── Per platform ───────────────────────────────────── */}
-        <section className="card overflow-hidden">
+        <Card padding={0}>
           {post.variants.length === 0 ? (
-            <div className="flex h-full min-h-[300px] flex-col items-center justify-center px-8 py-14 text-center">
-              <div className="mb-3 flex gap-1.5">
+            <VStack align="center" justify="center" gap={2} padding={8} minHeight={300} height="100%">
+              <HStack gap={1.5}>
                 {(["INSTAGRAM", "FACEBOOK", "LINKEDIN", "YOUTUBE"] as const).map((p) => (
                   <PlatformIcon key={p} platform={p} size={28} />
                 ))}
-              </div>
-              <h3 className="text-[15px] font-semibold">Pick where this goes</h3>
-              <p className="mt-1 max-w-xs text-[13px] text-ink-2">Choose accounts under “Publish to”. Each one gets a tab here to tailor its caption, check limits and preview it.</p>
-            </div>
+              </HStack>
+              <Text weight="semibold">Pick where this goes</Text>
+              <VStack maxWidth={320}>
+                <Text color="secondary" justify="center">
+                  Choose accounts under “Publish to”. Each one gets a tab here to tailor its caption, check limits and preview it.
+                </Text>
+              </VStack>
+            </VStack>
           ) : (
             <>
-              <div className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3 no-scrollbar">
-                {post.variants.map((v) => {
-                  const a = accountById.get(v.accountId);
-                  if (!a) return null;
-                  const errs = issues[v.accountId]?.filter((i) => i.level === "error").length ?? 0;
-                  const active = v.accountId === tab;
-                  return (
-                    <button
-                      key={v.accountId}
-                      type="button"
-                      onClick={() => setTab(v.accountId)}
-                      className={cn("-mb-px flex shrink-0 items-center gap-2 rounded-t-[12px] border border-b-0 px-3 py-2 text-[12.5px] font-semibold", active ? "border-line bg-surface text-ink" : "border-transparent text-ink-2 hover:text-ink")}
-                    >
-                      <PlatformIcon platform={a.platform} size={18} />
-                      <span className="max-w-[110px] truncate">{a.displayName}</span>
-                      {errs > 0 ? <span className="rounded-full bg-red-100 px-1.5 text-[10.5px] font-bold text-red-700 dark:bg-red-950">{errs}</span> : v.status && FROZEN.includes(v.status) ? null : <CheckCircle2 size={13} className="text-success" />}
-                    </button>
-                  );
-                })}
-              </div>
+              <Section padding={0} paddingInline={3} dividers={["bottom"]}>
+                <TabList value={tab ?? ""} onChange={setTab}>
+                  {post.variants.map((v) => {
+                    const a = accountById.get(v.accountId);
+                    if (!a) return null;
+                    const errs = issues[v.accountId]?.filter((i) => i.level === "error").length ?? 0;
+                    return (
+                      <Tab
+                        key={v.accountId}
+                        value={v.accountId}
+                        label={a.displayName}
+                        icon={<PlatformIcon platform={a.platform} size={18} />}
+                        endContent={errs > 0 ? <Badge variant="error" label={errs} /> : v.status && FROZEN.includes(v.status) ? undefined : <Icon icon={CheckCircle2} size="xsm" color="success" />}
+                      />
+                    );
+                  })}
+                </TabList>
+              </Section>
               {variant && variantAccount && (
                 <VariantPanel
                   key={variant.accountId}
@@ -448,51 +525,8 @@ export function PostEditor({
               )}
             </>
           )}
-        </section>
-      </div>
-
-      {/* ── Action bar ─────────────────────────────────────────── */}
-      {!readOnly && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-4 lg:left-[266px]">
-          <div className="card pointer-events-auto flex w-full max-w-[880px] flex-wrap items-center gap-3 px-4 py-3" style={{ boxShadow: "0 12px 34px rgba(15,23,42,.16)" }}>
-            <div className="min-w-0 flex-1 text-[12.5px]">
-              {errorCount > 0 ? (
-                <span className="flex items-center gap-1.5 font-medium text-danger">
-                  <AlertCircle size={15} /> {errorCount} thing{errorCount === 1 ? "" : "s"} to fix before this can go out
-                </span>
-              ) : post.variants.length === 0 ? (
-                <span className="text-muted">Pick at least one account.</span>
-              ) : status === "READY_FOR_REVIEW" ? (
-                <span className="flex items-center gap-1.5 font-medium text-warning">
-                  <Clock size={15} /> Waiting for review — edits are fine.
-                </span>
-              ) : status === "SCHEDULED" && brand.approvalRequired ? (
-                <span className="flex items-center gap-1.5 text-ink-2">
-                  <RotateCcw size={14} /> Saving changes sends this back for review.
-                </span>
-              ) : (
-                <span className="flex items-center gap-1.5 font-medium text-success">
-                  <CheckCircle2 size={15} /> Ready for {post.variants.length} platform{post.variants.length === 1 ? "" : "s"}
-                </span>
-              )}
-            </div>
-            <button type="button" className="btn btn-outline" disabled={saving || !post.title.trim()} onClick={() => save("save")}>
-              {saving && <LoaderCircle size={15} className="animate-spin" />} {secondaryLabel}
-            </button>
-            {primary && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={saving || errorCount > 0 || post.variants.length === 0 || !post.title.trim() || (primary.intent === "schedule" && !post.scheduledAt && post.variants.some((v) => !v.publishAt && !(v.status && FROZEN.includes(v.status))))}
-                onClick={() => save(primary.intent)}
-                title={primary.intent === "schedule" && !post.scheduledAt ? "Pick a publish time first" : undefined}
-              >
-                {primary.label}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+        </Card>
+      </Grid>
 
       {library && (
         <LibraryModal
@@ -509,7 +543,7 @@ export function PostEditor({
           }}
         />
       )}
-    </div>
+    </VStack>
   );
 }
 
@@ -538,144 +572,126 @@ function VariantPanel({
   const yt = p.youtubeFields;
   const textValue = yt ? (variant.description ?? post.baseCaption) : caption;
   const customised = yt ? variant.description !== null : variant.caption !== null;
+  const [tags, setTags] = useState(variant.tags.join(", "));
 
   return (
-    <div className="space-y-4 p-5">
-      <div className="flex flex-wrap items-center gap-2">
+    <VStack gap={4} padding={5}>
+      <HStack gap={2} align="center" wrap="wrap">
         <PlatformIcon platform={account.platform} size={22} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13.5px] font-semibold">{account.displayName}</div>
-          <div className="text-[11.5px] text-muted">{account.handle ?? p.accountType}</div>
-        </div>
+        <StackItem size="fill"><VStack gap={0}>
+          <Text weight="semibold" maxLines={1}>
+            {account.displayName}
+          </Text>
+          <Text type="supporting">{account.handle ?? p.accountType}</Text>
+        </VStack></StackItem>
         {variant.status && <Pill tone={VARIANT_STATUS[variant.status].tone}>{VARIANT_STATUS[variant.status].label}</Pill>}
-        {account.isSimulated && <Pill tone="slate" dot={false}>Sandbox · simulated</Pill>}
-      </div>
+        {account.isSimulated && <Pill tone="slate">Sandbox · simulated</Pill>}
+      </HStack>
 
       {formats.length > 1 && (
-        <div>
-          <span className="label">Format</span>
-          <div className="segmented">
+        <Field label="Format" inputID={`format-${variant.accountId}`} isGroupLabel>
+          <SegmentedControl label="Format" value={variant.format} isDisabled={disabled} onChange={(format) => onChange({ format })}>
             {formats.map((f) => (
-              <button key={f.id} type="button" className="tab" data-active={variant.format === f.id} disabled={disabled} onClick={() => onChange({ format: f.id })}>
-                {f.label}
-              </button>
+              <SegmentedControlItem key={f.id} value={f.id} label={f.label} />
             ))}
-          </div>
-        </div>
+          </SegmentedControl>
+        </Field>
       )}
 
       {yt && (
-        <div>
-          <label className="label" htmlFor={`t-${variant.accountId}`}>Title</label>
-          <input id={`t-${variant.accountId}`} className="input" value={variant.title ?? ""} disabled={disabled} onChange={(e) => onChange({ title: e.target.value })} placeholder={post.title} />
-          <div className="mt-1 text-right text-[11px] text-muted">{(variant.title ?? "").length}/{p.titleMax}</div>
-        </div>
+        <VStack gap={1}>
+          <TextInput label="Title" value={variant.title ?? ""} isDisabled={disabled} onChange={(title) => onChange({ title })} placeholder={post.title} />
+          <Text type="supporting" justify="end" display="block">
+            {(variant.title ?? "").length}/{p.titleMax}
+          </Text>
+        </VStack>
       )}
 
-      <div>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="label mb-0">{yt ? "Description" : "Caption"}</span>
+      <VStack gap={1.5}>
+        <HStack justify="between" align="center" gap={2} wrap="wrap">
+          <Text weight="semibold">{yt ? "Description" : "Caption"}</Text>
           {customised ? (
-            <span className="flex items-center gap-2">
-              <Pill tone="violet" dot={false}>Customised</Pill>
-              {!disabled && (
-                <button type="button" className="text-[12px] font-semibold text-primary" onClick={() => onChange(yt ? { description: null } : { caption: null })}>
-                  Use base caption
-                </button>
-              )}
-            </span>
+            <HStack gap={2} align="center">
+              <Pill tone="violet">Customised</Pill>
+              {!disabled && <Button size="sm" variant="ghost" label="Use base caption" onClick={() => onChange(yt ? { description: null } : { caption: null })} />}
+            </HStack>
           ) : (
-            !disabled && (
-              <button type="button" className="text-[12px] font-semibold text-primary" onClick={() => onChange(yt ? { description: post.baseCaption } : { caption: post.baseCaption })}>
-                Customise for {p.label}
-              </button>
-            )
+            !disabled && <Button size="sm" variant="ghost" label={`Customise for ${p.label}`} onClick={() => onChange(yt ? { description: post.baseCaption } : { caption: post.baseCaption })} />
           )}
-        </div>
+        </HStack>
         {customised ? (
-          <textarea className="textarea min-h-[120px]" value={textValue} disabled={disabled} onChange={(e) => onChange(yt ? { description: e.target.value } : { caption: e.target.value })} />
+          <TextArea label={yt ? "Description" : "Caption"} isLabelHidden rows={5} value={textValue} isDisabled={disabled} onChange={(v) => onChange(yt ? { description: v } : { caption: v })} />
         ) : (
-          <div className="rounded-[11px] border border-dashed border-line bg-surface-alt px-3.5 py-2.5 text-[12.5px] text-ink-2">
-            Using the base caption {post.baseCaption ? "— edits on the left flow through here." : "(empty so far)."}
-          </div>
+          <Card variant="muted" padding={3}>
+            <Text type="supporting">Using the base caption {post.baseCaption ? "— edits on the left flow through here." : "(empty so far)."}</Text>
+          </Card>
         )}
-        <div className="mt-1 text-right text-[11px] text-muted">
+        <Text type="supporting" justify="end" display="block">
           {textValue.length.toLocaleString("en-IN")}/{p.captionMax.toLocaleString("en-IN")}
           {p.hashtagMax ? ` · ${countHashtags(textValue)}/${p.hashtagMax} hashtags` : ""}
-        </div>
-      </div>
+        </Text>
+      </VStack>
 
       {yt && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="label" htmlFor={`tags-${variant.accountId}`}>Tags</label>
-            <input
-              id={`tags-${variant.accountId}`}
-              className="input"
-              disabled={disabled}
-              defaultValue={variant.tags.join(", ")}
-              onBlur={(e) => onChange({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })}
+        <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+          <GridSpan columns="full">
+            <TextInput
+              label="Tags"
+              isDisabled={disabled}
+              value={tags}
+              onChange={(v) => {
+                setTags(v);
+                onChange({ tags: v.split(",").map((t) => t.trim()).filter(Boolean) });
+              }}
               placeholder="travel, monsoon, weekend getaway"
             />
-          </div>
-          <div>
-            <label className="label" htmlFor={`vis-${variant.accountId}`}>Visibility</label>
-            <select id={`vis-${variant.accountId}`} className="select" disabled={disabled} value={variant.visibility ?? "public"} onChange={(e) => onChange({ visibility: e.target.value as EditorVariant["visibility"] })}>
-              <option value="public">Public</option>
-              <option value="unlisted">Unlisted</option>
-              <option value="private">Private</option>
-            </select>
-          </div>
-          <div>
-            <span className="label">Made for kids?</span>
-            <div className="segmented">
-              <button type="button" className="tab" data-active={variant.madeForKids === false} disabled={disabled} onClick={() => onChange({ madeForKids: false })}>
-                No
-              </button>
-              <button type="button" className="tab" data-active={variant.madeForKids === true} disabled={disabled} onClick={() => onChange({ madeForKids: true })}>
-                Yes
-              </button>
-            </div>
-          </div>
-        </div>
+          </GridSpan>
+          <Selector
+            label="Visibility"
+            isDisabled={disabled}
+            value={variant.visibility ?? "public"}
+            onChange={(v) => v && onChange({ visibility: v as EditorVariant["visibility"] })}
+            options={[
+              { value: "public", label: "Public" },
+              { value: "unlisted", label: "Unlisted" },
+              { value: "private", label: "Private" },
+            ]}
+          />
+          <Field label="Made for kids?" inputID={`kids-${variant.accountId}`} isGroupLabel>
+            <SegmentedControl label="Made for kids?" value={variant.madeForKids === null ? "" : variant.madeForKids ? "yes" : "no"} isDisabled={disabled} onChange={(v) => onChange({ madeForKids: v === "yes" })}>
+              <SegmentedControlItem value="no" label="No" />
+              <SegmentedControlItem value="yes" label="Yes" />
+            </SegmentedControl>
+          </Field>
+        </Grid>
       )}
 
-      <div>
-        <label className="label" htmlFor={`at-${variant.accountId}`}>
-          Publish time for {p.label} <span className="font-normal text-muted">({tzLabel})</span>
-        </label>
-        <div className="flex gap-2">
-          <input
-            id={`at-${variant.accountId}`}
-            type="datetime-local"
-            className="input"
-            min={minTime}
-            disabled={disabled}
-            value={variant.publishAt ?? post.scheduledAt ?? ""}
-            onChange={(e) => onChange({ publishAt: e.target.value || null })}
+      <HStack gap={2} align="end">
+        <StackItem size="fill">
+          <DateTimeInput
+            label={`Publish time for ${p.label} (${tzLabel})`}
+            description={variant.publishAt ? "Custom time for this platform." : "Same as the post."}
+            value={(variant.publishAt ?? post.scheduledAt ?? undefined) as ISODateTimeString | undefined}
+            min={minTime as ISODateTimeString}
+            isDisabled={disabled}
+            onChange={(v) => onChange({ publishAt: v ?? null })}
           />
-          {variant.publishAt && !disabled && (
-            <button type="button" className="btn btn-outline shrink-0" onClick={() => onChange({ publishAt: null })} title="Use the post's time">
-              Reset
-            </button>
-          )}
-        </div>
-        <p className="hint">{variant.publishAt ? "Custom time for this platform." : "Same as the post."}</p>
-      </div>
+        </StackItem>
+        {variant.publishAt && !disabled && <Button label="Reset" tooltip="Use the post's time" onClick={() => onChange({ publishAt: null })} />}
+      </HStack>
 
       {issues.length > 0 && (
-        <ul className="space-y-1.5">
+        <VStack gap={1.5}>
           {issues.map((i, n) => (
-            <li key={n} className={cn("flex items-start gap-2 rounded-[10px] px-3 py-2 text-[12.5px]", i.level === "error" ? "bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200" : "bg-[#FFF8EE] text-[#92400E] dark:bg-amber-950/30 dark:text-amber-200")}>
-              {i.level === "error" ? <AlertCircle size={14} className="mt-px shrink-0" /> : <AlertTriangle size={14} className="mt-px shrink-0" />}
-              {i.message}
-            </li>
+            <Banner key={n} status={i.level === "error" ? "error" : "warning"} title={i.message} />
           ))}
-        </ul>
+        </VStack>
       )}
 
-      <div>
-        <div className="eyebrow mb-2">Preview</div>
+      <VStack gap={2}>
+        <Text type="supporting" weight="semibold">
+          Preview
+        </Text>
         <Preview
           platform={account.platform}
           format={variant.format}
@@ -687,16 +703,19 @@ function VariantPanel({
           thumbnail={post.thumbnail}
           linkUrl={post.linkUrl}
         />
-      </div>
+      </VStack>
 
       {p.notes.length > 0 && (
-        <ul className="space-y-1 border-t border-line-soft pt-3 text-[11.5px] text-muted">
-          {p.notes.map((n) => (
-            <li key={n}>• {n}</li>
-          ))}
-        </ul>
+        <>
+          <Divider />
+          <List listStyle="disc" density="compact">
+            {p.notes.map((n) => (
+              <ListItem key={n} label={<Text type="supporting">{n}</Text>} />
+            ))}
+          </List>
+        </>
       )}
-    </div>
+    </VStack>
   );
 }
 

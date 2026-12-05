@@ -1,4 +1,5 @@
 import type { MediaKind, Prisma } from "@prisma/client";
+import { VStack } from "@astryxdesign/core/VStack";
 import { db } from "@/lib/db";
 import { can, getAppContext } from "@/lib/access";
 import { blobEnabled } from "@/lib/media";
@@ -57,7 +58,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
   const uploadBrands = ctx.brands.filter((b) => ctx.scopeIds.includes(b.id) && can(b.role, "media.edit")).map((b) => ({ id: b.id, name: b.name }));
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader title="Media library" subtitle={`${ctx.brand ? ctx.brand.name : "All brands"} · shared images, videos and documents, reusable in any post.`} />
       <MediaLibrary
         rows={rows}
@@ -67,6 +68,6 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
         filters={{ q, kind, folder }}
         showBrand={!ctx.brand}
       />
-    </>
+    </VStack>
   );
 }

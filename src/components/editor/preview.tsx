@@ -1,9 +1,18 @@
 "use client";
 
 import { Globe2, Heart, MessageCircle, Play, Send, ThumbsUp } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
 import type { Platform } from "@prisma/client";
 import type { LibraryAsset } from "@/actions/media";
 import { PlatformIcon } from "@/components/ui";
+import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { Card } from "@astryxdesign/core/Card";
+import { Center } from "@astryxdesign/core/Center";
+import { Divider } from "@astryxdesign/core/Divider";
+import { HStack } from "@astryxdesign/core/HStack";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 
 /** A rough, platform-flavoured preview (CON-05) — layout, not pixel-perfect. */
 export function Preview({
@@ -29,102 +38,155 @@ export function Preview({
 }) {
   const first = media[0];
   const vertical = format === "REEL" || format === "SHORT";
+  const ratio = vertical ? 9 / 14 : platform === "YOUTUBE" ? 16 / 9 : first?.width && first.height ? first.width / first.height : 4 / 5;
   const head = (
-    <div className="flex items-center gap-2.5 px-3.5 py-3">
+    <HStack gap={2} align="center" paddingInline={3} paddingBlock={3}>
       <PlatformIcon platform={platform} size={30} />
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[12.5px] font-semibold">{platform === "INSTAGRAM" ? (handle ?? name).replace(/^@/, "") : name}</div>
-        <div className="flex items-center gap-1 text-[10.5px] text-muted">
-          {platform === "LINKEDIN" ? "Company page · now" : "Just now"} {platform === "FACEBOOK" && <Globe2 size={10} />}
-        </div>
-      </div>
-    </div>
+      <StackItem size="fill">
+        <VStack gap={0}>
+          <Text size="sm" weight="semibold" color="primary" maxLines={1}>
+            {platform === "INSTAGRAM" ? (handle ?? name).replace(/^@/, "") : name}
+          </Text>
+          <HStack gap={1} align="center">
+            <Text size="2xs" color="secondary">
+              {platform === "LINKEDIN" ? "Company page · now" : "Just now"}
+            </Text>
+            {platform === "FACEBOOK" && <Icon icon={Globe2} size="xsm" color="secondary" />}
+          </HStack>
+        </VStack>
+      </StackItem>
+    </HStack>
   );
 
   const visual = first ? (
-    <div className="relative mx-auto overflow-hidden bg-[#0A0E1C]" style={{ aspectRatio: vertical ? "9 / 14" : platform === "YOUTUBE" ? "16 / 9" : first.width && first.height ? `${first.width} / ${first.height}` : "4 / 5", maxHeight: 420 }}>
-      {first.kind === "IMAGE" ? (
-        // eslint-disable-next-line @next/next/no-img-element -- preview of user media
-        <img src={first.url} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <>
-          {platform === "YOUTUBE" && thumbnail ? (
-            // eslint-disable-next-line @next/next/no-img-element -- preview of user media
-            <img src={thumbnail.url} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <video src={first.url} muted preload="metadata" className="h-full w-full object-cover" />
-          )}
-          <span className="absolute inset-0 flex items-center justify-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 text-white">
-              <Play size={20} fill="white" />
-            </span>
-          </span>
-        </>
+    <VStack gap={1}>
+      <Center axis="horizontal">
+        {/* Cap tall media at about 420px high, like the apps do. */}
+        <VStack width={ratio < 1 ? Math.round(420 * ratio) : "100%"}>
+          <AspectRatio ratio={ratio} fit="cover">
+            {first.kind === "IMAGE" ? (
+              // eslint-disable-next-line @next/next/no-img-element -- preview of user media
+              <img src={first.url} alt="" />
+            ) : platform === "YOUTUBE" && thumbnail ? (
+              // eslint-disable-next-line @next/next/no-img-element -- preview of user media
+              <img src={thumbnail.url} alt="" />
+            ) : (
+              <video src={first.url} muted preload="metadata" aria-label="Video" />
+            )}
+          </AspectRatio>
+        </VStack>
+      </Center>
+      {(media.length > 1 || first.kind === "VIDEO") && (
+        <HStack gap={1} align="center" paddingInline={3}>
+          {first.kind === "VIDEO" && <Icon icon={Play} size="xsm" color="secondary" />}
+          <Text size="2xs" color="secondary">
+            {first.kind === "VIDEO" ? "Video" : ""}
+            {media.length > 1 ? `${first.kind === "VIDEO" ? " · " : ""}1/${media.length}` : ""}
+          </Text>
+        </HStack>
       )}
-      {media.length > 1 && <span className="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[10.5px] font-semibold text-white">1/{media.length}</span>}
-    </div>
+    </VStack>
   ) : linkUrl ? (
-    <div className="mx-3.5 mb-3 overflow-hidden rounded-xl border border-line">
-      <div className="h-24 bg-gradient-to-br from-[#DBEAFE] to-[#EFF6FF] dark:from-[#1e3a8a]/40 dark:to-transparent" />
-      <div className="px-3 py-2 text-[11px] text-muted">{safeHost(linkUrl)}</div>
-    </div>
+    <VStack paddingInline={3} paddingBlockEnd={3}>
+      <Card padding={0}>
+        <Card variant="blue" height={96} padding={0}>
+          {null}
+        </Card>
+        <VStack paddingInline={3} paddingBlock={2}>
+          <Text size="xsm" color="secondary">
+            {safeHost(linkUrl)}
+          </Text>
+        </VStack>
+      </Card>
+    </VStack>
   ) : null;
 
-  const text = (limit: number) => (
-    <p className="whitespace-pre-wrap break-words px-3.5 text-[12.5px] leading-relaxed">
-      {caption.length > limit ? (
-        <>
-          {caption.slice(0, limit)}… <span className="text-muted">more</span>
-        </>
-      ) : (
-        caption || <span className="text-muted">Your caption will appear here.</span>
-      )}
-    </p>
+  const text = (limit: number) => {
+    const shown = caption.length > limit ? `${caption.slice(0, limit)}…` : caption;
+    const lines = shown.split("\n");
+    return (
+      <VStack gap={0} paddingInline={3}>
+        {caption ? (
+          lines.map((line, n) => (
+            <Text key={n} size="sm" color="primary" display="block" wordBreak="break-word">
+              {line || "\u00a0"}
+              {n === lines.length - 1 && caption.length > limit && <Text color="secondary"> more</Text>}
+            </Text>
+          ))
+        ) : (
+          <Text size="sm" color="secondary">
+            Your caption will appear here.
+          </Text>
+        )}
+      </VStack>
+    );
+  };
+
+  const placeholder = (label: string, r: number) => (
+    <Card variant="muted" padding={0}>
+      <AspectRatio ratio={r} fit="center">
+        <Text size="xsm" color="secondary">
+          {label}
+        </Text>
+      </AspectRatio>
+    </Card>
   );
 
   return (
-    <div className="overflow-hidden rounded-[16px] border border-line bg-surface">
+    <Card padding={0}>
       {platform === "YOUTUBE" ? (
-        <>
-          {visual ?? <div className="flex aspect-video items-center justify-center bg-surface-alt text-[12px] text-muted">Add a video</div>}
-          <div className="flex gap-2.5 px-3.5 py-3">
+        <VStack gap={0}>
+          {visual ?? placeholder("Add a video", 16 / 9)}
+          <HStack gap={2} paddingInline={3} paddingBlock={3}>
             <PlatformIcon platform="YOUTUBE" size={30} />
-            <div className="min-w-0">
-              <div className="line-clamp-2 text-[13px] font-semibold leading-snug">{title || <span className="text-muted">Video title</span>}</div>
-              <div className="mt-0.5 text-[11px] text-muted">{name} · {format === "SHORT" ? "Short" : "Video"}</div>
-            </div>
-          </div>
-        </>
+            <StackItem size="fill">
+              <VStack gap={0.5}>
+                <Text size="sm" weight="semibold" color={title ? "primary" : "secondary"} maxLines={2}>
+                  {title || "Video title"}
+                </Text>
+                <Text size="xsm" color="secondary">
+                  {name} · {format === "SHORT" ? "Short" : "Video"}
+                </Text>
+              </VStack>
+            </StackItem>
+          </HStack>
+        </VStack>
       ) : platform === "INSTAGRAM" ? (
-        <>
+        <VStack gap={0} paddingBlockEnd={3}>
           {head}
-          {visual ?? <div className="flex aspect-[4/5] items-center justify-center bg-surface-alt text-[12px] text-muted">Instagram needs an image or video</div>}
-          <div className="flex gap-3.5 px-3.5 py-2.5 text-ink">
-            <Heart size={18} />
-            <MessageCircle size={18} />
-            <Send size={18} />
-          </div>
-          <div className="pb-3.5">{text(125)}</div>
-        </>
+          {visual ?? placeholder("Instagram needs an image or video", 4 / 5)}
+          <HStack gap={3} paddingInline={3} paddingBlock={2}>
+            <Icon icon={Heart} size="md" color="primary" />
+            <Icon icon={MessageCircle} size="md" color="primary" />
+            <Icon icon={Send} size="md" color="primary" />
+          </HStack>
+          {text(125)}
+        </VStack>
       ) : (
-        <>
+        <VStack gap={0}>
           {head}
-          <div className="pb-3">{text(platform === "LINKEDIN" ? 210 : 260)}</div>
+          <VStack paddingBlockEnd={3}>{text(platform === "LINKEDIN" ? 210 : 260)}</VStack>
           {visual}
-          <div className="flex gap-5 border-t border-line-soft px-3.5 py-2.5 text-[11.5px] font-medium text-muted">
-            <span className="flex items-center gap-1.5">
-              <ThumbsUp size={14} /> Like
-            </span>
-            <span className="flex items-center gap-1.5">
-              <MessageCircle size={14} /> Comment
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Send size={14} /> Share
-            </span>
-          </div>
-        </>
+          <Divider />
+          <HStack gap={5} paddingInline={3} paddingBlock={2}>
+            {(
+              [
+                [ThumbsUp, "Like"],
+                [MessageCircle, "Comment"],
+                [Send, "Share"],
+              ] as const
+            ).map(([glyph, label]) => (
+              <HStack key={label} gap={1.5} align="center">
+                <Icon icon={glyph} size="sm" color="secondary" />
+                <Text size="xsm" weight="medium" color="secondary">
+                  {label}
+                </Text>
+              </HStack>
+            ))}
+          </HStack>
+        </VStack>
       )}
-    </div>
+    </Card>
   );
 }
 

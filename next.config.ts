@@ -5,14 +5,8 @@ const nextConfig: NextConfig = {
   // per-user, per-brand data, so the classic dynamic-rendering model is the
   // simpler fit. Revisit before Next 17, which turns it on everywhere.
   cacheComponents: false,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  // Dev-only "N" badge; bottom-left would sit on the sidebar's user avatar.
+  devIndicators: { position: "bottom-right" },
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
   experimental: {
     serverActions: {

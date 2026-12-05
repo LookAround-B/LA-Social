@@ -1,10 +1,13 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { Card } from "@astryxdesign/core/Card";
+import { VStack } from "@astryxdesign/core/VStack";
 import { getAppContext } from "@/lib/access";
 import { editorBrands } from "@/lib/editor-data";
 import { blobEnabled } from "@/lib/media";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PostEditor } from "@/components/editor/post-editor";
+import { AppIcon } from "@/components/app-icon";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 
 export const metadata = { title: "New post" };
 
@@ -15,9 +18,9 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
 
   if (brands.length === 0) {
     return (
-      <div className="card">
+      <Card>
         <EmptyState title="You can't create posts yet" body="You need the Content Manager or Admin role on a brand. Ask an admin to update your access." />
-      </div>
+      </Card>
     );
   }
 
@@ -25,11 +28,13 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   const scheduledAt = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T10:00` : null;
 
   return (
-    <>
-      <Link href="/posts" className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2 hover:text-primary">
-        <ArrowLeft size={14} /> Posts
-      </Link>
-      <PageHeader title="New post" subtitle="Write it once, then tailor it for each platform." />
+    <VStack gap={6}>
+      <VStack gap={2}>
+        <HStack>
+          <Button href="/posts" variant="ghost" size="sm" label="Posts" icon={<AppIcon name="ArrowLeft" />} />
+        </HStack>
+        <PageHeader title="New post" subtitle="Write it once, then tailor it for each platform." />
+      </VStack>
       <PostEditor
         brands={brands}
         blob={blobEnabled()}
@@ -52,6 +57,6 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
           variants: [],
         }}
       />
-    </>
+    </VStack>
   );
 }
