@@ -1,31 +1,27 @@
 "use client";
 
-import { useActionState } from "react";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { useActionState, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { signIn, type SignInState } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(signIn, {});
+  const [email, setEmail] = useState(state.email ?? "");
+  const [password, setPassword] = useState("");
   return (
-    <form action={action} className="mt-8 space-y-4">
-      <input type="hidden" name="next" value={next} />
-      <div>
-        <label className="label" htmlFor="email">Work email</label>
-        <input id="email" name="email" type="email" autoComplete="email" required defaultValue={state.email} className="input" placeholder="you@lookaround.in" />
-      </div>
-      <div>
-        <label className="label" htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required className="input" />
-      </div>
-      {state.error && (
-        <p role="alert" className="rounded-[11px] border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-          {state.error}
-        </p>
-      )}
-      <button type="submit" disabled={pending} className="btn btn-primary w-full py-3">
-        {pending ? <LoaderCircle size={16} className="animate-spin" /> : null}
-        Sign in {!pending && <ArrowRight size={16} />}
-      </button>
+    <form action={action}>
+      <VStack gap={4}>
+        <input type="hidden" name="next" value={next} />
+        <TextInput label="Work email" htmlName="email" type="email" autoComplete="email" isRequired value={email} onChange={setEmail} placeholder="you@lookaround.in" />
+        <TextInput label="Password" htmlName="password" type="password" autoComplete="current-password" isRequired value={password} onChange={setPassword} />
+        {state.error && <Banner status="error" title={state.error} />}
+        <Button type="submit" variant="primary" size="lg" width="100%" label="Sign in" endContent={<Icon icon={ArrowRight} size="sm" />} isLoading={pending} />
+      </VStack>
     </form>
   );
 }

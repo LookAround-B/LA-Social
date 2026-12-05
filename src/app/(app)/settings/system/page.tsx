@@ -1,5 +1,13 @@
 import { redirect } from "next/navigation";
-import { CheckCircle2, CircleDashed, Play } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { VariantStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requestNow } from "@/lib/request-time";
@@ -44,108 +52,111 @@ export default async function SystemPage() {
   const stale = !last || now - last.startedAt.getTime() > 5 * 60_000;
   const attempts24 = published24 + failed24;
 
+  const tile = (label: string, value: React.ReactNode, note: React.ReactNode) => (
+    <Card>
+      <VStack gap={1}>
+        <Text color="secondary">{label}</Text>
+        <Text type="display-3" weight="bold">
+          {value}
+        </Text>
+        <Text type="supporting">{note}</Text>
+      </VStack>
+    </Card>
+  );
+
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader
         title="System health"
         subtitle="Is the publisher running, what's in the queue, and which outside services are connected."
-        actions={
-          ctx.user.isSuperAdmin && (
-            <ActionButton action={runPublisherNow} className="btn btn-primary">
-              <Play size={15} /> Run publisher now
-            </ActionButton>
-          )
-        }
+        actions={ctx.user.isSuperAdmin && <ActionButton action={runPublisherNow} variant="primary" label="Run publisher now" icon={<AppIcon name="Play" size="sm" />} />}
       />
       {stale && (
-        <div className="mb-[18px]">
-          <Notice tone="amber" title={last ? `The publisher last ran ${timeAgo(last.startedAt)}` : "The publisher hasn't run yet"}>
-            In production, Vercel calls <code>/api/cron/publish</code> every minute. Locally, nothing calls it — use <strong>Run publisher now</strong>, or retry a post from its page.
-          </Notice>
-        </div>
+        <Notice tone="amber" title={last ? `The publisher last ran ${timeAgo(last.startedAt)}` : "The publisher hasn't run yet"}>
+          In production, Vercel calls <Code>/api/cron/publish</Code> every minute. Locally, nothing calls it — use <strong>Run publisher now</strong>, or retry a post from its page.
+        </Notice>
       )}
-      <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
-        <div className="card card-pad">
-          <div className="text-[12.5px] text-ink-2">Last publisher run</div>
-          <div className="mt-2 text-[22px] font-bold tracking-[-0.6px]">{last ? timeAgo(last.startedAt) : "Never"}</div>
-          <div className="mt-1 text-[12px]">{last ? (last.ok ? <span className="text-success">Finished cleanly</span> : <span className="text-danger">Errored</span>) : <span className="text-muted">—</span>}</div>
-        </div>
-        <div className="card card-pad">
-          <div className="text-[12.5px] text-ink-2">Publish success · 24h</div>
-          <div className="mt-2 text-[22px] font-bold tracking-[-0.6px]">{attempts24 ? `${Math.round((published24 / attempts24) * 100)}%` : "—"}</div>
-          <div className="mt-1 text-[12px] text-muted">{published24} published · {failed24} failed attempts</div>
-        </div>
-        <div className="card card-pad">
-          <div className="text-[12.5px] text-ink-2">In the queue</div>
-          <div className="mt-2 text-[22px] font-bold tracking-[-0.6px]">{counts[0] + counts[1] + counts[2] + counts[3] + counts[4]}</div>
-          <div className="mt-1 text-[12px] text-muted">scheduled, queued or in flight</div>
-        </div>
-        <div className="card card-pad">
-          <div className="text-[12.5px] text-ink-2">Accounts to reconnect</div>
-          <div className={`mt-2 text-[22px] font-bold tracking-[-0.6px] ${reconnect ? "text-danger" : ""}`}>{reconnect}</div>
-          <div className="mt-1 text-[12px] text-muted">their posts are paused</div>
-        </div>
-      </div>
-
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] xl:grid-cols-2">
-        <section className="card card-pad">
-          <h2 className="mb-3 text-[16px] font-bold">Queue by state</h2>
-          <div className="space-y-2">
-            {QUEUE_STATES.map((s, i) => (
-              <div key={s} className="flex items-center justify-between text-[13px]">
-                <StatusPill status={VARIANT_STATUS[s]} />
-                <span className="font-semibold">{counts[i]}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="card card-pad">
-          <h2 className="mb-3 text-[16px] font-bold">Recent runs</h2>
-          {runs.length === 0 ? (
-            <p className="text-[13px] text-muted">No runs yet.</p>
+      <Grid columns={{ minWidth: 220, max: 4 }} gap={4}>
+        {tile(
+          "Last publisher run",
+          last ? timeAgo(last.startedAt) : "Never",
+          last ? (
+            <HStack as="span" gap={1} align="center">
+              <AppIcon name={last.ok ? "CheckCircle2" : "XCircle"} size="sm" color={last.ok ? "success" : "error"} />
+              {last.ok ? "Finished cleanly" : "Errored"}
+            </HStack>
           ) : (
-            <ul className="space-y-1.5 font-mono text-[11.5px]">
-              {runs.map((r) => {
-                const s = (r.summary ?? {}) as Record<string, unknown>;
-                return (
-                  <li key={r.id} className="flex flex-wrap gap-x-2 text-ink-2">
-                    <span className={r.ok ? "text-success" : "text-danger"}>{r.ok ? "✓" : "✕"}</span>
-                    <span>{fmtDateTime(r.startedAt)}</span>
-                    <span className="text-muted">{String(s.trigger ?? "")}</span>
-                    <span>
-                      pub {String(s.published ?? 0)} · retry {String(s.retrying ?? 0)} · fail {String(s.failed ?? 0)} · paused {String(s.paused ?? 0)}
-                    </span>
-                    {typeof s.error === "string" && <span className="text-danger">{s.error}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+            "—"
+          ),
+        )}
+        {tile("Publish success · 24h", attempts24 ? `${Math.round((published24 / attempts24) * 100)}%` : "—", `${published24} published · ${failed24} failed attempts`)}
+        {tile("In the queue", counts[0] + counts[1] + counts[2] + counts[3] + counts[4], "scheduled, queued or in flight")}
+        {tile("Accounts to reconnect", reconnect, "their posts are paused")}
+      </Grid>
 
-      <section className="card mt-[18px] overflow-hidden">
-        <div className="px-6 pb-2 pt-5">
-          <h2 className="text-[16px] font-bold">Outside services</h2>
-          <p className="text-[12.5px] text-muted">Configured through environment variables. Values are never shown.</p>
-        </div>
-        {SERVICES.map((s) => {
-          const ok = s.vars.every((v) => !!process.env[v]);
-          return (
-            <div key={s.name} className="list-row flex flex-wrap items-center gap-3 px-6 py-3">
-              {ok ? <CheckCircle2 size={17} className="text-success" /> : <CircleDashed size={17} className="text-muted" />}
-              <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-semibold">{s.name}</div>
-                <div className="text-[12px] text-muted">
-                  {s.note} <span className="font-mono">{s.vars.join(", ")}</span>
-                </div>
-              </div>
-              <Pill tone="slate" dot={false}>{s.phase}</Pill>
-              {ok ? <Pill tone="green">Configured</Pill> : <Pill tone="amber">Not set</Pill>}
-            </div>
-          );
-        })}
-      </section>
-    </>
+      <Grid columns={{ minWidth: 420, max: 2 }} gap={4}>
+        <Card>
+          <VStack gap={3}>
+            <Heading level={2}>Queue by state</Heading>
+            <List density="compact" edge="flush">
+              {QUEUE_STATES.map((s, i) => (
+                <ListItem key={s} label={<StatusPill status={VARIANT_STATUS[s]} />} endContent={<Text weight="semibold">{counts[i]}</Text>} />
+              ))}
+            </List>
+          </VStack>
+        </Card>
+        <Card>
+          <VStack gap={3}>
+            <Heading level={2}>Recent runs</Heading>
+            {runs.length === 0 ? (
+              <Text color="secondary">No runs yet.</Text>
+            ) : (
+              <VStack gap={1.5}>
+                {runs.map((r) => {
+                  const s = (r.summary ?? {}) as Record<string, unknown>;
+                  return (
+                    <Code key={r.id} color="secondary">
+                      <AppIcon name={r.ok ? "CheckCircle2" : "XCircle"} size="xsm" color={r.ok ? "success" : "error"} /> {fmtDateTime(r.startedAt)} {String(s.trigger ?? "")} · pub {String(s.published ?? 0)} · retry{" "}
+                      {String(s.retrying ?? 0)} · fail {String(s.failed ?? 0)} · paused {String(s.paused ?? 0)}
+                      {typeof s.error === "string" && ` · ${s.error}`}
+                    </Code>
+                  );
+                })}
+              </VStack>
+            )}
+          </VStack>
+        </Card>
+      </Grid>
+
+      <Card padding={0}>
+        <VStack gap={0.5} padding={4}>
+          <Heading level={2}>Outside services</Heading>
+          <Text type="supporting">Configured through environment variables. Values are never shown.</Text>
+        </VStack>
+        <List hasDividers>
+          {SERVICES.map((s) => {
+            const ok = s.vars.every((v) => !!process.env[v]);
+            return (
+              <ListItem
+                key={s.name}
+                startContent={ok ? <AppIcon name="CheckCircle2" size="sm" color="success" /> : <AppIcon name="CircleDashed" size="sm" color="secondary" />}
+                label={s.name}
+                description={
+                  <Text type="supporting">
+                    {s.note} <Code color="secondary">{s.vars.join(", ")}</Code>
+                  </Text>
+                }
+                endContent={
+                  <HStack gap={2}>
+                    <Pill tone="slate">{s.phase}</Pill>
+                    {ok ? <Pill tone="green">Configured</Pill> : <Pill tone="amber">Not set</Pill>}
+                  </HStack>
+                }
+              />
+            );
+          })}
+        </List>
+      </Card>
+    </VStack>
   );
 }

@@ -1,4 +1,11 @@
-import { BarChart3 } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Grid } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { db } from "@/lib/db";
 import { requestNow } from "@/lib/request-time";
 import { getAppContext } from "@/lib/access";
@@ -25,37 +32,44 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader title="Analytics" subtitle="Cross-platform performance — arriving in Phase 4." />
       <Notice title="Reach, views and engagement need platform API access">
         These come from each platform&apos;s insights API (Instagram Graph, Pages, LinkedIn Community Management, YouTube Analytics), which unlock with the same app approvals as publishing. Until then, here&apos;s what we track ourselves.
       </Notice>
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+      <Grid columns={{ minWidth: 240, max: 4 }} gap={4}>
         {rows.map(({ p, published, failed }) => (
-          <div key={p} className="card card-pad">
-            <div className="flex items-center gap-2.5">
-              <PlatformIcon platform={p} size={28} />
-              <span className="text-[14px] font-semibold">{PLATFORMS[p].label}</span>
-            </div>
-            <div className="mt-4 text-[28px] font-bold tracking-[-1px]">{published}</div>
-            <div className="text-[12.5px] text-ink-2">posts published · 30 days</div>
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line-soft pt-3 text-[12px]">
-              <div>
-                <div className="text-muted">Publish failures</div>
-                <div className="font-semibold">{failed}</div>
-              </div>
-              <div>
-                <div className="text-muted">Reach</div>
-                <div className="font-semibold text-muted">Not available yet</div>
-              </div>
-            </div>
-          </div>
+          <Card key={p}>
+            <VStack gap={3}>
+              <HStack gap={2} align="center">
+                <PlatformIcon platform={p} size={28} />
+                <Text weight="semibold">{PLATFORMS[p].label}</Text>
+              </HStack>
+              <VStack gap={0}>
+                <Text type="display-3" weight="bold">
+                  {published}
+                </Text>
+                <Text type="supporting">posts published · 30 days</Text>
+              </VStack>
+              <Divider />
+              <MetadataList label={{ position: "top" }} columns={2}>
+                <MetadataListItem label="Publish failures">{failed}</MetadataListItem>
+                <MetadataListItem label="Reach">Not available yet</MetadataListItem>
+              </MetadataList>
+            </VStack>
+          </Card>
         ))}
-      </div>
-      <div className="card mt-[18px] flex items-center gap-4 p-6 text-[13px] text-ink-2">
-        <BarChart3 size={22} className="shrink-0 text-primary" />
-        Planned: follower growth, views, reach, impressions, engagement rate (with the formula shown), per-post trends, brand-vs-brand and campaign comparisons, and PDF/Excel export.
-      </div>
-    </>
+      </Grid>
+      <Card>
+        <HStack gap={4} align="center">
+          <Text color="accent">
+            <AppIcon name="BarChart3" size="lg" />
+          </Text>
+          <Text color="secondary">
+            Planned: follower growth, views, reach, impressions, engagement rate (with the formula shown), per-post trends, brand-vs-brand and campaign comparisons, and PDF/Excel export.
+          </Text>
+        </HStack>
+      </Card>
+    </VStack>
   );
 }

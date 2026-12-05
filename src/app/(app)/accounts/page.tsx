@@ -1,4 +1,14 @@
-import { PlugZap, RefreshCw, Share2, Unplug, Zap } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import { db } from "@/lib/db";
 import { can, getAppContext } from "@/lib/access";
 import { PLATFORMS } from "@/lib/platforms";
@@ -10,6 +20,7 @@ import { ActionButton } from "@/components/action-button";
 import { AddSandboxAccount } from "@/components/accounts/add-sandbox";
 import { ConnectButton, ConnectPanel, type ConnectOption } from "@/components/accounts/connect-panel";
 import { disconnectAccount, reconnectAccount, resumePaused, simulateExpiry, testConnection } from "@/actions/accounts";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 export const metadata = { title: "Social accounts" };
 
@@ -30,104 +41,120 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const manageable = ctx.brands.filter((b) => ctx.scopeIds.includes(b.id) && can(b.role, "account.manage"));
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader title="Social accounts" subtitle="Each brand's Instagram, Facebook, LinkedIn and YouTube accounts. Tokens are encrypted and never reach the browser." />
 
       {connect_error && (
-        <div className="mb-[18px]">
-          <Notice tone="red" title="That didn't connect">{connect_error}</Notice>
-        </div>
+        <Notice tone="red" title="That didn't connect">
+          {connect_error}
+        </Notice>
       )}
 
       {manageable.length > 0 && (
-        <section className="card card-pad">
-          <h2 className="text-[16px] font-bold">Connect an account</h2>
-          <ConnectPanel brands={manageable.map((b) => ({ id: b.id, name: b.name }))} options={options} />
-          <p className="mt-3 text-[12px] text-muted">Posts scheduled to a connected account are published for real. Use a sandbox account to rehearse.</p>
-          <AddSandboxAccount brands={manageable.map((b) => ({ id: b.id, name: b.name }))} />
-        </section>
+        <Card>
+          <VStack gap={4}>
+            <Heading level={2}>Connect an account</Heading>
+            <ConnectPanel brands={manageable.map((b) => ({ id: b.id, name: b.name }))} options={options} />
+            <Text type="supporting">Posts scheduled to a connected account are published for real. Use a sandbox account to rehearse.</Text>
+            <AddSandboxAccount brands={manageable.map((b) => ({ id: b.id, name: b.name }))} />
+          </VStack>
+        </Card>
       )}
 
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">
-        {accounts.length === 0 && (
-          <div className="card md:col-span-2 xl:col-span-3">
-            <EmptyState icon={<Share2 size={22} />} title="No accounts connected" body="Connect a real account above, or add a sandbox account to rehearse." />
-          </div>
-        )}
-        {accounts.map((a) => {
-          const manage = can(ctx.brands.find((b) => b.id === a.brandId)?.role, "account.manage");
-          const declined = a.declinedScopes;
-          return (
-            <article key={a.id} className={`card card-pad ${a.status === "NEEDS_RECONNECTION" ? "border-red-200 dark:border-red-900/60" : ""}`}>
-              <div className="flex items-start gap-3">
-                <PlatformIcon platform={a.platform} size={42} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14.5px] font-bold">{a.displayName}</div>
-                  <div className="truncate text-[12px] text-muted">{a.handle ?? PLATFORMS[a.platform].accountType}</div>
-                </div>
-                <StatusPill status={ACCOUNT_STATUS[a.status]} />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
-                <span className="flex items-center gap-1.5">
-                  <BrandDot color={a.brand.color} size={7} /> {a.brand.name}
-                </span>
-                {a.isSimulated && <Pill tone="slate" dot={false}>Sandbox</Pill>}
-                <span className="text-muted">· checked {a.lastSyncedAt ? timeAgo(a.lastSyncedAt) : "never"}</span>
-                {a.tokenExpiresAt && <span className="text-muted">· sign-in lasts until {fmtDate(a.tokenExpiresAt)}</span>}
-              </div>
-              {a.lastError && a.status !== "CONNECTED" && <p className="mt-3 rounded-[10px] bg-red-50 px-3 py-2 text-[12.5px] text-red-800 dark:bg-red-950/40 dark:text-red-200">{a.lastError}</p>}
-              <div className="mt-3">
-                <div className="eyebrow mb-1.5">Permissions</div>
-                <div className="flex flex-wrap gap-1">
-                  {a.scopes.map((s) => (
-                    <span key={s} className="rounded-md border border-line bg-surface-alt px-1.5 py-0.5 font-mono text-[10.5px] text-ink-2">
-                      {s}
-                    </span>
-                  ))}
-                  {declined.map((s) => (
-                    <span key={s} className="rounded-md border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10.5px] text-red-700" title="Declined during sign-in">
-                      ✕ {s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              {manage && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-line-soft pt-4">
-                  {a.status === "NEEDS_RECONNECTION" && !a.isSimulated ? (
-                    <ConnectButton brandId={a.brandId} provider={PROVIDER_FOR[a.platform]}>Reconnect</ConnectButton>
-                  ) : a.status === "NEEDS_RECONNECTION" ? (
-                    <ActionButton action={reconnectAccount.bind(null, a.id)} className="btn btn-primary btn-sm">
-                      <PlugZap size={13} /> Reconnect
-                    </ActionButton>
-                  ) : (
-                    <ActionButton action={testConnection.bind(null, a.id)} className="btn btn-outline btn-sm">
-                      <Zap size={13} /> Test
-                    </ActionButton>
+      {accounts.length === 0 ? (
+        <Card>
+          <EmptyState icon={<AppIcon name="Share2" size="lg" />} title="No accounts connected" body="Connect a real account above, or add a sandbox account to rehearse." />
+        </Card>
+      ) : (
+        <Grid columns={{ minWidth: 320, max: 3 }} gap={4}>
+          {accounts.map((a) => {
+            const manage = can(ctx.brands.find((b) => b.id === a.brandId)?.role, "account.manage");
+            const declined = a.declinedScopes;
+            return (
+              <Card key={a.id} variant={a.status === "NEEDS_RECONNECTION" ? "red" : "default"}>
+                <VStack gap={3}>
+                  <HStack gap={3} align="start">
+                    <PlatformIcon platform={a.platform} size={42} />
+                    <StackItem size="fill"><VStack gap={0}>
+                      <Text weight="bold" maxLines={1}>
+                        {a.displayName}
+                      </Text>
+                      <Text type="supporting" maxLines={1}>
+                        {a.handle ?? PLATFORMS[a.platform].accountType}
+                      </Text>
+                    </VStack></StackItem>
+                    <StatusPill status={ACCOUNT_STATUS[a.status]} />
+                  </HStack>
+                  <HStack gap={2} align="center" wrap="wrap">
+                    <HStack gap={1.5} align="center">
+                      <BrandDot color={a.brand.color} size={7} />
+                      <Text type="supporting">{a.brand.name}</Text>
+                    </HStack>
+                    {a.isSimulated && <Pill tone="slate">Sandbox</Pill>}
+                    <Text type="supporting">· checked {a.lastSyncedAt ? timeAgo(a.lastSyncedAt) : "never"}</Text>
+                    {a.tokenExpiresAt && <Text type="supporting">· sign-in lasts until {fmtDate(a.tokenExpiresAt)}</Text>}
+                  </HStack>
+                  {a.lastError && a.status !== "CONNECTED" && <Banner status="error" title={a.lastError} />}
+                  <VStack gap={1.5}>
+                    <Text type="supporting" weight="semibold">
+                      Permissions
+                    </Text>
+                    <HStack gap={1} wrap="wrap">
+                      {a.scopes.map((s) => (
+                        <Token key={s} size="sm" label={s} />
+                      ))}
+                      {declined.map((s) => (
+                        <Token key={s} size="sm" color="red" label={`✕ ${s}`} description="Declined during sign-in" />
+                      ))}
+                    </HStack>
+                  </VStack>
+                  {manage && (
+                    <>
+                      <Divider />
+                      <HStack gap={2} wrap="wrap">
+                        {a.status === "NEEDS_RECONNECTION" && !a.isSimulated ? (
+                          <ConnectButton brandId={a.brandId} provider={PROVIDER_FOR[a.platform]} label="Reconnect" />
+                        ) : a.status === "NEEDS_RECONNECTION" ? (
+                          <ActionButton action={reconnectAccount.bind(null, a.id)} variant="primary" size="sm" label="Reconnect" icon={<AppIcon name="PlugZap" size="xsm" />} />
+                        ) : (
+                          <ActionButton action={testConnection.bind(null, a.id)} size="sm" label="Test" icon={<AppIcon name="Zap" size="xsm" />} />
+                        )}
+                        {a.status === "CONNECTED" && a._count.variants > 0 && (
+                          <ActionButton action={resumePaused.bind(null, a.id)} variant="primary" size="sm" label={`Resume ${a._count.variants} paused`} icon={<AppIcon name="RefreshCw" size="xsm" />} />
+                        )}
+                        {a.isSimulated && a.status === "CONNECTED" && (
+                          <ActionButton
+                            action={simulateExpiry.bind(null, a.id)}
+                            confirm="Expire this sandbox account's token? Its scheduled posts will pause."
+                            variant="ghost"
+                            size="sm"
+                            label="Expire token"
+                            title="Rehearse the expired-token flow"
+                          />
+                        )}
+                        <StackItem size="fill" />
+                          <ActionButton
+                            action={disconnectAccount.bind(null, a.id)}
+                            confirm={`Disconnect ${a.displayName}? Scheduled posts for it will pause and its tokens are deleted.`}
+                            variant="destructive"
+                            size="sm"
+                            label="Disconnect"
+                            icon={<AppIcon name="Unplug" size="xsm" />}
+                          />
+                      </HStack>
+                    </>
                   )}
-                  {a.status === "CONNECTED" && a._count.variants > 0 && (
-                    <ActionButton action={resumePaused.bind(null, a.id)} className="btn btn-primary btn-sm">
-                      <RefreshCw size={13} /> Resume {a._count.variants} paused
-                    </ActionButton>
-                  )}
-                  {a.isSimulated && a.status === "CONNECTED" && (
-                    <ActionButton action={simulateExpiry.bind(null, a.id)} confirm="Expire this sandbox account's token? Its scheduled posts will pause." className="btn btn-ghost btn-sm" title="Rehearse the expired-token flow">
-                      Expire token
-                    </ActionButton>
-                  )}
-                  <ActionButton action={disconnectAccount.bind(null, a.id)} confirm={`Disconnect ${a.displayName}? Scheduled posts for it will pause and its tokens are deleted.`} className="btn btn-danger btn-sm ml-auto">
-                    <Unplug size={13} /> Disconnect
-                  </ActionButton>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-      {hasSandbox && (
-        <p className="mt-4 text-[12px] text-muted">
-          Sandbox accounts only simulate publishing. Put <code>[sim:fail]</code>, <code>[sim:flaky]</code> or <code>[sim:auth]</code> in a caption to rehearse failures.
-        </p>
+                </VStack>
+              </Card>
+            );
+          })}
+        </Grid>
       )}
-    </>
+      {hasSandbox && (
+        <Text type="supporting">
+          Sandbox accounts only simulate publishing. Put <Code>[sim:fail]</Code>, <Code>[sim:flaky]</Code> or <Code>[sim:auth]</Code> in a caption to rehearse failures.
+        </Text>
+      )}
+    </VStack>
   );
 }

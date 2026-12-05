@@ -2,11 +2,26 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, KeyRound, LoaderCircle, UserPlus, X } from "lucide-react";
+import { Copy, KeyRound, UserPlus, X } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
 import type { Role } from "@prisma/client";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Grid } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { inviteUser, removeMembership, resetPassword, setMembershipRole, setUserActive } from "@/actions/admin";
 import { toast } from "@/lib/toast";
 import { Initials, Pill } from "@/components/ui";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 export type UserRow = {
   id: string;
@@ -22,20 +37,24 @@ export type UserRow = {
 
 export type ScopeOption = { orgId: string; brandId: string | null; label: string };
 
-const ROLES: { id: Role; label: string }[] = [
-  { id: "ADMIN", label: "Admin" },
-  { id: "CONTENT_MANAGER", label: "Content Manager" },
-  { id: "VIEWER", label: "Viewer" },
+const ROLES: { value: Role; label: string }[] = [
+  { value: "ADMIN", label: "Admin" },
+  { value: "CONTENT_MANAGER", label: "Content Manager" },
+  { value: "VIEWER", label: "Viewer" },
 ];
+
+type Ask = { title: string; description: string; actionLabel: string; onYes: () => void };
 
 export function UsersAdmin({ users, scopes }: { users: UserRow[]; scopes: ScopeOption[] }) {
   const router = useRouter();
   const [inviting, setInviting] = useState(false);
   const [secret, setSecret] = useState<{ name: string; password: string } | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [pending, start] = useTransition();
 
   const run = (fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) =>
     start(async () => {
+      setAsk(null);
       const r = await fn();
       if (!r.ok) toast(r.error ?? "That didn't work.", false);
       else {
@@ -45,21 +64,21 @@ export function UsersAdmin({ users, scopes }: { users: UserRow[]; scopes: ScopeO
     });
 
   return (
-    <div className="space-y-[18px]">
+    <VStack gap={4}>
       {secret && (
-        <div className="card card-pad flex flex-wrap items-center gap-3 border-[#BFDBFE] bg-[#EFF6FF] dark:border-blue-900 dark:bg-blue-950/30">
-          <KeyRound size={18} className="text-primary" />
-          <div className="min-w-0 flex-1 text-[13px]">
-            Temporary password for <strong>{secret.name}</strong>: <code className="rounded bg-white px-2 py-0.5 font-mono text-[13px] dark:bg-black/30">{secret.password}</code>
-            <div className="text-[12px] text-ink-2">Share it privately. They should change it after first sign-in. It won&apos;t be shown again.</div>
-          </div>
-          <button className="btn btn-outline btn-sm" onClick={() => navigator.clipboard.writeText(secret.password).then(() => toast("Copied."))}>
-            <Copy size={13} /> Copy
-          </button>
-          <button className="btn btn-ghost btn-icon h-8 w-8" onClick={() => setSecret(null)} aria-label="Dismiss">
-            <X size={15} />
-          </button>
-        </div>
+        <Banner
+          status="info"
+          icon={<Icon icon={KeyRound} size="md" />}
+          isDismissable
+          onDismiss={() => setSecret(null)}
+          title={
+            <>
+              Temporary password for <strong>{secret.name}</strong>: <Code>{secret.password}</Code>
+            </>
+          }
+          description="Share it privately. They should change it after first sign-in. It won't be shown again."
+          endContent={<Button size="sm" label="Copy" icon={<Icon icon={Copy} size="xsm" />} onClick={() => navigator.clipboard.writeText(secret.password).then(() => toast("Copied."))} />}
+        />
       )}
 
       {scopes.length > 0 &&
@@ -74,88 +93,126 @@ export function UsersAdmin({ users, scopes }: { users: UserRow[]; scopes: ScopeO
             }}
           />
         ) : (
-          <button className="btn btn-primary" onClick={() => setInviting(true)}>
-            <UserPlus size={15} /> Invite someone
-          </button>
+          <HStack>
+            <Button variant="primary" label="Invite someone" icon={<Icon icon={UserPlus} size="sm" />} onClick={() => setInviting(true)} />
+          </HStack>
         ))}
 
-      <div className="card overflow-hidden">
-        <div className="list-head hidden grid-cols-[1.3fr_1.7fr_150px] gap-4 px-6 py-3 lg:grid">
-          <span>Person</span>
-          <span>Access</span>
-          <span className="text-right">Actions</span>
-        </div>
-        {users.map((u) => (
-          <div key={u.id} className="list-row grid grid-cols-1 gap-3 px-6 py-4 lg:grid-cols-[1.3fr_1.7fr_150px] lg:items-start lg:gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <Initials name={u.name} size={36} color={u.status === "DEACTIVATED" ? "#9499AE" : undefined} />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
-                  {u.name} {u.isSelf && <span className="text-[11px] font-medium text-muted">(you)</span>}
-                  {u.status === "INVITED" && <Pill tone="amber">Invited</Pill>}
-                  {u.status === "DEACTIVATED" && <Pill tone="slate">Deactivated</Pill>}
-                </div>
-                <div className="truncate text-[12px] text-muted">
-                  {u.email} · {u.lastLogin ? `last seen ${u.lastLogin}` : "never signed in"}
-                </div>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              {u.isSuperAdmin && <Pill tone="violet">Super Admin · everything</Pill>}
-              {u.memberships.map((m) => (
-                <div key={m.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                  {m.editable ? (
-                    <select className="select w-auto py-1 pl-2.5 text-[12.5px]" value={m.role} disabled={pending} onChange={(e) => run(() => setMembershipRole(m.id, e.target.value as Role))}>
-                      {ROLES.map((r) => (
-                        <option key={r.id} value={r.id}>{r.label}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="font-semibold">{ROLES.find((r) => r.id === m.role)?.label}</span>
+      <Card padding={0}>
+        <Table verticalAlign="top">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Person</TableHeaderCell>
+              <TableHeaderCell>Access</TableHeaderCell>
+              <TableHeaderCell>Actions</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {users.map((u) => (
+              <TableRow key={u.id}>
+                <TableCell>
+                  <HStack gap={3} align="center">
+                    <Initials name={u.name} size={36} />
+                    <StackItem size="fill"><VStack gap={0}>
+                      <HStack gap={2} align="center" wrap="wrap">
+                        <Text weight="semibold">{u.name}</Text>
+                        {u.isSelf && <Text type="supporting">(you)</Text>}
+                        {u.status === "INVITED" && <Pill tone="amber">Invited</Pill>}
+                        {u.status === "DEACTIVATED" && <Pill tone="slate">Deactivated</Pill>}
+                      </HStack>
+                      <Text type="supporting" maxLines={1}>
+                        {u.email} · {u.lastLogin ? `last seen ${u.lastLogin}` : "never signed in"}
+                      </Text>
+                    </VStack></StackItem>
+                  </HStack>
+                </TableCell>
+                <TableCell>
+                  <VStack gap={1.5}>
+                    {u.isSuperAdmin && <Pill tone="violet">Super Admin · everything</Pill>}
+                    {u.memberships.map((m) => (
+                      <HStack key={m.id} gap={2} align="center" wrap="wrap">
+                        {m.editable ? (
+                          <Selector
+                            label={`Role on ${m.scopeLabel}`}
+                            isLabelHidden
+                            size="sm"
+                            width={170}
+                            value={m.role}
+                            isDisabled={pending}
+                            onChange={(v) => v && run(() => setMembershipRole(m.id, v as Role))}
+                            options={ROLES}
+                          />
+                        ) : (
+                          <Text weight="semibold">{ROLES.find((r) => r.value === m.role)?.label}</Text>
+                        )}
+                        <Text color="secondary">on {m.scopeLabel}</Text>
+                        {m.editable && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            label="Remove access"
+                            icon={<Icon icon={X} size="sm" />}
+                            isDisabled={pending}
+                            onClick={() => setAsk({ title: "Remove this access?", description: `${u.name} loses their role on ${m.scopeLabel}.`, actionLabel: "Remove access", onYes: () => run(() => removeMembership(m.id)) })}
+                          />
+                        )}
+                      </HStack>
+                    ))}
+                    {!u.isSuperAdmin && u.memberships.length === 0 && <Text type="supporting">No access</Text>}
+                  </VStack>
+                </TableCell>
+                <TableCell>
+                  {u.manageable && (
+                    <HStack gap={1.5} wrap="wrap">
+                      <Button
+                        size="sm"
+                        label="Reset password"
+                        isDisabled={pending}
+                        onClick={() =>
+                          setAsk({
+                            title: `Reset ${u.name}'s password?`,
+                            description: "They'll be signed out everywhere.",
+                            actionLabel: "Reset password",
+                            onYes: () =>
+                              start(async () => {
+                                setAsk(null);
+                                const r = await resetPassword(u.id);
+                                if (!r.ok) return toast(r.error, false);
+                                setSecret({ name: u.name, password: r.data!.tempPassword });
+                              }),
+                          })
+                        }
+                      />
+                      {u.status === "DEACTIVATED" ? (
+                        <Button size="sm" label="Reactivate" isDisabled={pending} onClick={() => run(() => setUserActive(u.id, true))} />
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          label="Deactivate"
+                          isDisabled={pending}
+                          onClick={() => setAsk({ title: `Deactivate ${u.name}?`, description: "They're signed out immediately.", actionLabel: "Deactivate", onYes: () => run(() => setUserActive(u.id, false)) })}
+                        />
+                      )}
+                    </HStack>
                   )}
-                  <span className="text-ink-2">on {m.scopeLabel}</span>
-                  {m.editable && (
-                    <button className="text-muted hover:text-danger" disabled={pending} onClick={() => window.confirm("Remove this access?") && run(() => removeMembership(m.id))} aria-label="Remove access">
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {!u.isSuperAdmin && u.memberships.length === 0 && <span className="text-[12.5px] text-muted">No access</span>}
-            </div>
-            <div className="flex flex-wrap gap-1.5 lg:justify-end">
-              {u.manageable && (
-                <>
-                  <button
-                    className="btn btn-outline btn-sm"
-                    disabled={pending}
-                    onClick={() =>
-                      window.confirm(`Reset ${u.name}'s password? They'll be signed out everywhere.`) &&
-                      start(async () => {
-                        const r = await resetPassword(u.id);
-                        if (!r.ok) return toast(r.error, false);
-                        setSecret({ name: u.name, password: r.data!.tempPassword });
-                      })
-                    }
-                  >
-                    Reset password
-                  </button>
-                  {u.status === "DEACTIVATED" ? (
-                    <button className="btn btn-outline btn-sm" disabled={pending} onClick={() => run(() => setUserActive(u.id, true))}>
-                      Reactivate
-                    </button>
-                  ) : (
-                    <button className="btn btn-danger btn-sm" disabled={pending} onClick={() => window.confirm(`Deactivate ${u.name}? They're signed out immediately.`) && run(() => setUserActive(u.id, false))}>
-                      Deactivate
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+
+      <AlertDialog
+        isOpen={!!ask}
+        onOpenChange={(o) => !o && setAsk(null)}
+        title={ask?.title ?? ""}
+        description={ask?.description ?? ""}
+        actionLabel={ask?.actionLabel ?? "Confirm"}
+        isActionLoading={pending}
+        onAction={() => ask?.onYes()}
+      />
+    </VStack>
   );
 }
 
@@ -163,51 +220,33 @@ function InviteForm({ scopes, onCancel, onDone }: { scopes: ScopeOption[]; onCan
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("CONTENT_MANAGER");
-  const [scope, setScope] = useState(0);
+  const [scope, setScope] = useState("0");
   const [pending, start] = useTransition();
   return (
-    <form
-      className="card card-pad grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1.2fr_170px_1.3fr_auto]"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await inviteUser({ name, email, role, scope: { orgId: scopes[scope].orgId, brandId: scopes[scope].brandId } });
-          if (!r.ok) return toast(r.error, false);
-          toast(r.message ?? "Invited.");
-          onDone(name, r.data?.tempPassword ?? null);
-        });
-      }}
-    >
-      <div>
-        <label className="label">Name</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
-      </div>
-      <div>
-        <label className="label">Work email</label>
-        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="name@lookaround.in" />
-      </div>
-      <div>
-        <label className="label">Role</label>
-        <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          {ROLES.map((r) => (
-            <option key={r.id} value={r.id}>{r.label}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="label">On</label>
-        <select className="select" value={scope} onChange={(e) => setScope(Number(e.target.value))}>
-          {scopes.map((s, i) => (
-            <option key={i} value={i}>{s.label}</option>
-          ))}
-        </select>
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn btn-primary" disabled={pending}>
-          {pending && <LoaderCircle size={14} className="animate-spin" />} Invite
-        </button>
-      </div>
-    </form>
+    <Card>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const s = scopes[Number(scope)];
+            const r = await inviteUser({ name, email, role, scope: { orgId: s.orgId, brandId: s.brandId } });
+            if (!r.ok) return toast(r.error, false);
+            toast(r.message ?? "Invited.");
+            onDone(name, r.data?.tempPassword ?? null);
+          });
+        }}
+      >
+        <Grid columns={{ minWidth: 200, max: 4 }} gap={3} align="end">
+          <TextInput label="Name" isRequired value={name} onChange={setName} />
+          <TextInput label="Work email" type="email" isRequired value={email} onChange={setEmail} placeholder="name@lookaround.in" />
+          <Selector label="Role" value={role} onChange={(v) => v && setRole(v as Role)} options={ROLES} />
+          <Selector label="On" value={scope} onChange={(v) => v && setScope(v)} options={scopes.map((s, i) => ({ value: String(i), label: s.label }))} />
+        </Grid>
+        <HStack gap={2} justify="end" paddingBlockStart={3}>
+          <Button variant="ghost" label="Cancel" onClick={onCancel} />
+          <Button type="submit" variant="primary" label="Invite" isLoading={pending} />
+        </HStack>
+      </form>
+    </Card>
   );
 }

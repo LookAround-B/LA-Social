@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { VStack } from "@astryxdesign/core/VStack";
 import { db } from "@/lib/db";
 import { ROLE_RANK, can, getAppContext } from "@/lib/access";
 import { timeAgo } from "@/lib/time";
@@ -56,14 +57,12 @@ export default async function UsersPage() {
   ];
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader title="Users & roles" subtitle="Who can see and do what. Roles can be given for a whole organisation or a single brand." />
-      <div className="mb-[18px]">
-        <Notice>
+      <Notice title="Roles">
           <strong>Admin</strong> approves posts and manages accounts, brands and people · <strong>Content Manager</strong> creates, edits and schedules posts and media · <strong>Viewer</strong> sees everything, changes nothing. Changing someone&apos;s role signs them out so the new permissions apply immediately.
-        </Notice>
-      </div>
+      </Notice>
       <UsersAdmin users={rows} scopes={scopes} />
-    </>
+    </VStack>
   );
 }

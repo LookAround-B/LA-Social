@@ -2,7 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, LoaderCircle, Undo2 } from "lucide-react";
+import { Check, Undo2 } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { VStack } from "@astryxdesign/core/VStack";
 import { approvePost, rejectPost } from "@/actions/posts";
 import { toast } from "@/lib/toast";
 
@@ -26,41 +32,27 @@ export function ReviewPanel({ postId, selfApprovalBlocked, compact = false }: { 
     });
 
   if (selfApprovalBlocked) {
-    return <p className="text-[12.5px] text-ink-2">You created this post, so someone else needs to approve it.</p>;
+    return <Text type="supporting">You created this post, so someone else needs to approve it.</Text>;
   }
 
   return (
-    <div className={compact ? "space-y-2" : "space-y-3"}>
+    <VStack gap={compact ? 2 : 3}>
       {mode === "reject" && (
-        <textarea
-          autoFocus
-          className="textarea min-h-[80px]"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="What should change? The creator sees this."
-        />
+        <TextArea label="What should change?" isLabelHidden hasAutoFocus rows={3} value={comment} onChange={setComment} placeholder="What should change? The creator sees this." />
       )}
-      <div className="flex flex-wrap gap-2">
+      <HStack gap={2} wrap="wrap">
         {mode === "idle" ? (
           <>
-            <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => approvePost(postId))}>
-              {pending ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />} Approve
-            </button>
-            <button className="btn btn-outline btn-sm" disabled={pending} onClick={() => setMode("reject")}>
-              <Undo2 size={14} /> Request changes
-            </button>
+            <Button size="sm" variant="primary" label="Approve" icon={<Icon icon={Check} size="sm" />} isLoading={pending} onClick={() => run(() => approvePost(postId))} />
+            <Button size="sm" label="Request changes" icon={<Icon icon={Undo2} size="sm" />} isDisabled={pending} onClick={() => setMode("reject")} />
           </>
         ) : (
           <>
-            <button className="btn btn-danger btn-sm" disabled={pending || !comment.trim()} onClick={() => run(() => rejectPost(postId, comment))}>
-              {pending && <LoaderCircle size={14} className="animate-spin" />} Send back
-            </button>
-            <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setMode("idle")}>
-              Cancel
-            </button>
+            <Button size="sm" variant="destructive" label="Send back" isLoading={pending} isDisabled={!comment.trim()} onClick={() => run(() => rejectPost(postId, comment))} />
+            <Button size="sm" variant="ghost" label="Cancel" isDisabled={pending} onClick={() => setMode("idle")} />
           </>
         )}
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }

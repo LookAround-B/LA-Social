@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { Center } from "@astryxdesign/core/Center";
+import { VStack } from "@astryxdesign/core/VStack";
 import { AppShell } from "@/components/shell/app-shell";
 import { ROLE_LABEL, can, getAppContext, idsWith } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -24,7 +26,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       canAdmin={can(ctx.topRole, "brand.manage")}
       isSuperAdmin={ctx.user.isSuperAdmin}
     >
-      <div className="view-enter mx-auto max-w-[1320px]">{children}</div>
+      <Center axis="horizontal">
+        <VStack width="100%" maxWidth={1280}>
+          {children}
+        </VStack>
+      </Center>
     </AppShell>
   );
 }

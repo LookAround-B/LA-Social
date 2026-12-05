@@ -1,8 +1,21 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { getSessionUser } from "@/lib/auth";
 import { LoginForm } from "./login-form";
 import { Logo } from "@/components/logo";
+import { Card } from "@astryxdesign/core/Card";
+import { Center } from "@astryxdesign/core/Center";
+import { DarkPanel } from "@/components/dark-panel";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { Token } from "@astryxdesign/core/Token";
+import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { Grid } from "@astryxdesign/core/Grid";
+import { AppIcon } from "@/components/app-icon";
+import { PlatformIcon } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -13,45 +26,78 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
 
   return (
-    <div className="flex min-h-screen bg-page">
-      <div className="flex flex-1 items-center justify-center px-5 py-12">
-        <div className="w-full max-w-[400px] view-enter">
-          <div className="mb-10 flex items-center gap-3">
-            <Logo size={42} />
-            <div>
-              <div className="text-[17px] font-bold leading-tight tracking-[-0.3px]">LookAround</div>
-              <div className="text-[10.5px] font-semibold uppercase tracking-[1.5px] text-primary">Social</div>
-            </div>
-          </div>
-          <h1 className="text-[28px] font-bold tracking-[-0.8px]">Welcome back</h1>
-          <p className="mt-1.5 text-[14px] text-ink-2">Sign in to plan and publish for every LookAround brand.</p>
-          <LoginForm next={next ?? "/"} />
-          <p className="mt-8 text-[12px] text-muted">Internal tool · LookAround Private Limited. Access is managed by your Super Admin.</p>
-        </div>
-      </div>
+    <Center minHeight="100dvh" padding={6}>
+      <Card padding={2} width="100%" maxWidth={1040} elevation="med">
+        <Grid columns={{ minWidth: 340, max: 2, repeat: "fit" }} gap={2} align="stretch">
+          {/* Sign-in */}
+          <VStack gap={10} padding={8} justify="between" height="100%">
+            <HStack gap={3} align="center">
+              <Logo size={40} />
+              <VStack gap={0}>
+                <Text type="large" weight="bold">
+                  LookAround
+                </Text>
+                <Text type="supporting" color="accent" weight="semibold">
+                  Social
+                </Text>
+              </VStack>
+            </HStack>
 
-      <div className="relative hidden flex-1 overflow-hidden lg:flex" style={{ background: "linear-gradient(165deg,#0A0E1C 0%,#13152B 45%,#1E2A5A 100%)" }}>
-        <div className="blob-1 absolute -left-24 top-16 h-80 w-80 rounded-full opacity-50 blur-3xl" style={{ background: "#2563EB" }} />
-        <div className="blob-2 absolute bottom-10 right-0 h-96 w-96 rounded-full opacity-40 blur-3xl" style={{ background: "#3B82F6" }} />
-        <div className="blob-3 absolute left-1/3 top-1/2 h-64 w-64 rounded-full opacity-30 blur-3xl" style={{ background: "#60A5FA" }} />
-        <div className="relative z-10 flex flex-col justify-end p-14 text-white">
-          <div className="text-[11px] font-semibold uppercase tracking-[2.5px] text-[#93C5FD]">One workflow, every brand</div>
-          <h2 className="mt-3 max-w-md text-[38px] font-bold leading-[1.1] tracking-[-1.2px]">
-            Write once. Tailor per platform. Publish on time.
-          </h2>
-          <div className="mt-8 flex max-w-lg flex-wrap items-center gap-2">
-            {FLOW.map((step, i) => (
-              <span key={step} className="flex items-center gap-2">
-                <span className="rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[12px] font-medium text-white/90 backdrop-blur">{step}</span>
-                {i < FLOW.length - 1 && <span className="text-white/35">›</span>}
-              </span>
-            ))}
-          </div>
-          <div className="mt-10 flex gap-3 text-[12px] text-white/60">
-            <span>Instagram</span>·<span>Facebook</span>·<span>LinkedIn</span>·<span>YouTube</span>
-          </div>
-        </div>
-      </div>
-    </div>
+            <VStack gap={6}>
+              <VStack gap={2}>
+                <Heading level={1} type="display-2">
+                  Welcome back
+                </Heading>
+                <Text color="secondary">Sign in to plan, review and publish for every LookAround brand.</Text>
+              </VStack>
+              <LoginForm next={next ?? "/"} />
+            </VStack>
+
+            <HStack gap={2} align="center">
+              <AppIcon name="Lock" size="sm" color="secondary" />
+              <Text type="supporting">Internal tool · LookAround Private Limited. Your Super Admin manages access.</Text>
+            </HStack>
+          </VStack>
+
+          {/* Brand panel: dark in both colour modes. */}
+          <DarkPanel>
+            <Card padding={0} height="100%">
+              <VStack height="100%">
+                <AspectRatio ratio={16 / 10} fit="cover">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- static illustration */}
+                  <img src="/login-art.svg" alt="" />
+                </AspectRatio>
+                <StackItem size="fill">
+                  <VStack gap={4} padding={8} justify="end" height="100%">
+                    <Text type="supporting" weight="semibold" color="accent">
+                      ONE WORKFLOW, EVERY BRAND
+                    </Text>
+                    <Heading level={2} type="display-3">
+                      Write once. Tailor per platform. Publish on time.
+                    </Heading>
+                    <HStack gap={1.5} wrap="wrap" align="center">
+                      {FLOW.map((step, i) => (
+                        <HStack key={step} gap={1.5} align="center">
+                          <Token size="sm" label={step} />
+                          {i < FLOW.length - 1 && <AppIcon name="ChevronRight" size="xsm" color="secondary" />}
+                        </HStack>
+                      ))}
+                    </HStack>
+                    <HStack gap={2} align="center">
+                      {(["INSTAGRAM", "FACEBOOK", "LINKEDIN", "YOUTUBE"] as const).map((p) => (
+                        <PlatformIcon key={p} platform={p} size={20} />
+                      ))}
+                      <Text type="supporting" color="secondary">
+                        Instagram · Facebook · LinkedIn · YouTube
+                      </Text>
+                    </HStack>
+                  </VStack>
+                </StackItem>
+              </VStack>
+            </Card>
+          </DarkPanel>
+        </Grid>
+      </Card>
+    </Center>
   );
 }

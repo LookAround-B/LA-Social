@@ -4,6 +4,8 @@ import { can, getAppContext } from "@/lib/access";
 import { decryptSecret } from "@/lib/crypto";
 import { PROVIDERS, isProvider } from "@/lib/platform-api";
 import type { Connection } from "@/lib/platform-api/types";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { VStack } from "@astryxdesign/core/VStack";
 import { Notice, PageHeader } from "@/components/ui";
 import { PickAccounts, type Choice } from "@/components/accounts/pick-accounts";
 
@@ -36,25 +38,23 @@ export default async function ChooseAccountsPage({ params }: { params: Promise<{
   });
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <VStack gap={5} maxWidth={760}>
       <PageHeader title={`Which accounts belong to ${brand.name}?`} subtitle={`Signed in to ${PROVIDERS[pending.provider].label}. Tick only this brand's accounts — each one can belong to a single brand.`} />
-      <div className="space-y-[18px]">
-        {connection.declined.length > 0 && (
-          <Notice tone="amber" title="Some permissions weren't granted">
-            {connection.declined.join(", ")}. Publishing may fail until you connect again and allow them.
-          </Notice>
-        )}
-        {connection.notes.length > 0 && (
-          <Notice>
-            <ul className="space-y-1">
-              {connection.notes.slice(0, 8).map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        <PickAccounts pendingId={id} choices={choices} brandName={brand.name} />
-      </div>
-    </div>
+      {connection.declined.length > 0 && (
+        <Notice tone="amber" title="Some permissions weren't granted">
+          {connection.declined.join(", ")}. Publishing may fail until you connect again and allow them.
+        </Notice>
+      )}
+      {connection.notes.length > 0 && (
+        <Notice title="Notes from the platform">
+          <List listStyle="disc" density="compact">
+            {connection.notes.slice(0, 8).map((n) => (
+              <ListItem key={n} label={n} />
+            ))}
+          </List>
+        </Notice>
+      )}
+      <PickAccounts pendingId={id} choices={choices} brandName={brand.name} />
+    </VStack>
   );
 }

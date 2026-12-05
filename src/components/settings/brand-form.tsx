@@ -2,11 +2,25 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Field } from "@astryxdesign/core/Field";
+import { Grid } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { archiveBrand, createBrand, updateBrand, type BrandInputT } from "@/actions/admin";
 import { TIMEZONES } from "@/lib/time";
 import { toast } from "@/lib/toast";
+import { GridSpan } from "@astryxdesign/core/Grid";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { VStack } from "@astryxdesign/core/VStack";
+import { BrandDot } from "@/components/ui";
 
+// Brand colours are user data (shown as the brand's dot everywhere), not theme tokens.
 const SWATCHES = ["#2563EB", "#4F46E5", "#7C3AED", "#0E9F6E", "#0E7490", "#D97706", "#DC2626", "#DB2777", "#13152B"];
 
 export function BrandForm({
@@ -29,6 +43,7 @@ export function BrandForm({
     initial ?? { name: "", description: "", color: "#2563EB", timezone: "Asia/Kolkata", approvalRequired: false, allowSelfApproval: false, defaultHashtags: "", guidelines: "" },
   );
   const [pending, start] = useTransition();
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const set = (p: Partial<BrandInputT>) => setV((x) => ({ ...x, ...p }));
 
   const submit = () =>
@@ -42,88 +57,97 @@ export function BrandForm({
 
   return (
     <form
-      className="grid grid-cols-1 gap-4 md:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <div>
-        <label className="label">Name</label>
-        <input className="input" value={v.name} onChange={(e) => set({ name: e.target.value })} required maxLength={60} />
-      </div>
-      <div>
-        <label className="label">Timezone</label>
-        <select className="select" value={v.timezone} onChange={(e) => set({ timezone: e.target.value })}>
-          {TIMEZONES.map((tz) => (
-            <option key={tz} value={tz}>{tz}</option>
-          ))}
-        </select>
-      </div>
-      <div className="md:col-span-2">
-        <label className="label">Description</label>
-        <input className="input" value={v.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} />
-      </div>
-      <div>
-        <span className="label">Colour</span>
-        <div className="flex flex-wrap items-center gap-2">
-          {SWATCHES.map((c) => (
-            <button key={c} type="button" onClick={() => set({ color: c })} className="h-7 w-7 rounded-full border-2 transition" style={{ background: c, borderColor: v.color.toLowerCase() === c.toLowerCase() ? "var(--ink)" : "transparent" }} aria-label={c} />
-          ))}
-          <input type="color" value={v.color} onChange={(e) => set({ color: e.target.value })} className="h-7 w-9 cursor-pointer rounded border border-line bg-transparent" aria-label="Custom colour" />
-        </div>
-      </div>
-      <div>
-        <label className="label">Default hashtags</label>
-        <input className="input" value={v.defaultHashtags} onChange={(e) => set({ defaultHashtags: e.target.value })} placeholder="#GoLookAround #Travel" />
-      </div>
-      <label className="flex items-start gap-3 rounded-[12px] border border-line p-3 text-[13px]">
-        <input type="checkbox" className="mt-1 h-4 w-4 accent-[#2563EB]" checked={v.approvalRequired} onChange={(e) => set({ approvalRequired: e.target.checked })} />
-        <span>
-          <span className="font-semibold">Require approval</span>
-          <span className="block text-[12px] text-ink-2">Posts must be approved by an Admin before they can be scheduled (APR-01).</span>
-        </span>
-      </label>
-      <label className="flex items-start gap-3 rounded-[12px] border border-line p-3 text-[13px]">
-        <input type="checkbox" className="mt-1 h-4 w-4 accent-[#2563EB]" checked={v.allowSelfApproval} disabled={!v.approvalRequired} onChange={(e) => set({ allowSelfApproval: e.target.checked })} />
-        <span>
-          <span className="font-semibold">Allow self-approval</span>
-          <span className="block text-[12px] text-ink-2">For small teams: an Admin may approve their own posts (APR-05).</span>
-        </span>
-      </label>
-      <div className="md:col-span-2">
-        <label className="label">Brand guidelines</label>
-        <textarea className="textarea min-h-[110px]" value={v.guidelines} onChange={(e) => set({ guidelines: e.target.value })} placeholder="Tone of voice, words we use and avoid, emoji policy, mandatory disclaimers…" />
-        <p className="hint">Shown inside the editor, and later given to the AI assistant as context (ORG-07).</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 md:col-span-2">
-        <button className="btn btn-primary" disabled={pending}>
-          {pending && <LoaderCircle size={14} className="animate-spin" />} {mode === "create" ? "Create brand" : "Save brand"}
-        </button>
-        {onDone && (
-          <button type="button" className="btn btn-ghost" onClick={onDone}>
-            Cancel
-          </button>
-        )}
-        {mode === "edit" && canArchive && (
-          <button
-            type="button"
-            className="btn btn-danger ml-auto"
-            disabled={pending}
-            onClick={() => {
-              if (!window.confirm(`Archive ${v.name}? Publishing stops; history, analytics and audit records are kept.`)) return;
-              start(async () => {
-                const r = await archiveBrand(brandId!);
-                if (!r.ok) return toast(r.error, false);
-                toast(r.message ?? "Archived.");
-                router.refresh();
-              });
-            }}
-          >
-            Archive brand
-          </button>
-        )}
-      </div>
+      <Grid columns={{ minWidth: 280, max: 2 }} gap={4}>
+        <TextInput label="Name" isRequired value={v.name} onChange={(name) => set({ name: name.slice(0, 60) })} />
+        <Selector label="Timezone" hasSearch value={v.timezone} onChange={(timezone) => timezone && set({ timezone })} options={[...TIMEZONES]} />
+        <GridSpan columns="full">
+          <TextInput label="Description" value={v.description} onChange={(description) => set({ description: description.slice(0, 500) })} />
+        </GridSpan>
+        <VStack gap={2}>
+          <Field label="Colour" inputID="brand-colour" isGroupLabel>
+            <HStack gap={1} align="center" wrap="wrap">
+              {SWATCHES.map((c) => (
+                <ToggleButton
+                  key={c}
+                  label={c}
+                  isIconOnly
+                  size="sm"
+                  icon={<BrandDot color={c} size={18} />}
+                  isPressed={v.color.toLowerCase() === c.toLowerCase()}
+                  onPressedChange={() => set({ color: c })}
+                />
+              ))}
+            </HStack>
+          </Field>
+          <TextInput
+            label="Custom colour"
+            isLabelHidden
+            size="sm"
+            value={v.color}
+            onChange={(color) => set({ color })}
+            placeholder="#2563EB"
+            status={/^#[0-9a-f]{6}$/i.test(v.color) ? undefined : { type: "error", message: "Use a hex colour like #2563EB." }}
+          />
+        </VStack>
+        <TextInput label="Default hashtags" value={v.defaultHashtags} onChange={(defaultHashtags) => set({ defaultHashtags })} placeholder="#GoLookAround #Travel" />
+        <CheckboxInput
+          label="Require approval"
+          description="Posts must be approved by an Admin before they can be scheduled (APR-01)."
+          value={v.approvalRequired}
+          onChange={(approvalRequired) => set({ approvalRequired })}
+        />
+        <CheckboxInput
+          label="Allow self-approval"
+          description="For small teams: an Admin may approve their own posts (APR-05)."
+          value={v.allowSelfApproval}
+          isDisabled={!v.approvalRequired}
+          onChange={(allowSelfApproval) => set({ allowSelfApproval })}
+        />
+        <GridSpan columns="full">
+          <TextArea
+            label="Brand guidelines"
+            rows={5}
+            value={v.guidelines}
+            onChange={(guidelines) => set({ guidelines })}
+            placeholder="Tone of voice, words we use and avoid, emoji policy, mandatory disclaimers…"
+            description="Shown inside the editor, and later given to the AI assistant as context (ORG-07)."
+          />
+        </GridSpan>
+        <GridSpan columns="full">
+        <HStack gap={2} align="center" wrap="wrap">
+          <Button type="submit" variant="primary" label={mode === "create" ? "Create brand" : "Save brand"} isLoading={pending} />
+          {onDone && <Button variant="ghost" label="Cancel" onClick={onDone} />}
+          {mode === "edit" && canArchive && (
+            <>
+              <StackItem size="fill" />
+              <Button variant="destructive" label="Archive brand" isDisabled={pending} onClick={() => setConfirmArchive(true)} />
+            </>
+          )}
+        </HStack>
+        </GridSpan>
+      </Grid>
+      <AlertDialog
+        isOpen={confirmArchive}
+        onOpenChange={setConfirmArchive}
+        title={`Archive ${v.name}?`}
+        description="Publishing stops; history, analytics and audit records are kept."
+        actionLabel="Archive brand"
+        isActionLoading={pending}
+        onAction={() =>
+          start(async () => {
+            const r = await archiveBrand(brandId!);
+            setConfirmArchive(false);
+            if (!r.ok) return toast(r.error, false);
+            toast(r.message ?? "Archived.");
+            router.refresh();
+          })
+        }
+      />
     </form>
   );
 }

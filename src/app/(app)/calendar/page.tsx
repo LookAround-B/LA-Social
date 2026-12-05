@@ -1,6 +1,13 @@
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Link } from "@astryxdesign/core/Link";
+import { Section } from "@astryxdesign/core/Section";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { Platform } from "@prisma/client";
-import { ChevronLeft, ChevronRight, List, Plus } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { db } from "@/lib/db";
 import { requestNow } from "@/lib/request-time";
 import { can, getAppContext } from "@/lib/access";
@@ -9,6 +16,8 @@ import { postDisplayStatus } from "@/lib/status";
 import { DEFAULT_TZ, dayKey, fmtTime, tzLabel, zonedInputToUtc } from "@/lib/time";
 import { PageHeader, PlatformIcon } from "@/components/ui";
 import { CalendarGrid, type CalendarDay, type CalendarItem } from "@/components/calendar/calendar-grid";
+import { LinkTabs } from "@/components/link-tabs";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 export const metadata = { title: "Calendar" };
 
@@ -103,61 +112,49 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const canCreate = ctx.brands.some((b) => can(b.role, "post.edit"));
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader
         title="Calendar"
         subtitle={<>{ctx.brand ? ctx.brand.name : "All brands"} · times in {tzLabel(tz)}. Drag a post to another day to move it.</>}
         actions={
           <>
-            <Link href="/posts" className="btn btn-outline">
-              <List size={15} /> List
-            </Link>
-            {canCreate && (
-              <Link href="/posts/new" className="btn btn-primary">
-                <Plus size={16} /> New post
-              </Link>
-            )}
+            <Button href="/posts" label="List" icon={<AppIcon name="List" size="sm" />} />
+            {canCreate && <Button href="/posts/new" variant="primary" label="New post" icon={<AppIcon name="Plus" size="sm" />} />}
           </>
         }
       />
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-1">
-            <Link href={qs({ date: prev })} className="btn btn-outline btn-icon h-9 w-9" aria-label="Previous">
-              <ChevronLeft size={17} />
-            </Link>
-            <Link href={qs({ date: next })} className="btn btn-outline btn-icon h-9 w-9" aria-label="Next">
-              <ChevronRight size={17} />
-            </Link>
-          </div>
-          <h2 className="text-[17px] font-bold">{title}</h2>
-          <Link href={qs({ date: today })} className="btn btn-ghost btn-sm">
-            Today
-          </Link>
-          <div className="ml-auto flex flex-wrap items-center gap-3">
-            <div className="flex gap-1">
-              {PLATFORM_ORDER.map((p) => (
-                <Link key={p} href={qs({ platform: platform === p ? null : p })} title={`Only ${PLATFORMS[p].label}`} className={platform && platform !== p ? "opacity-35 transition hover:opacity-70" : "transition"}>
-                  <PlatformIcon platform={p} size={26} />
-                </Link>
-              ))}
-            </div>
-            <div className="segmented">
-              <Link href={qs({ view: "month" })} className="tab" data-active={view === "month"}>
-                Month
-              </Link>
-              <Link href={qs({ view: "week" })} className="tab" data-active={view === "week"}>
-                Week
-              </Link>
-            </div>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[760px]">
-            <CalendarGrid days={days} items={items} canCreate={canCreate} tall={view === "week"} />
-          </div>
-        </div>
-      </div>
-    </>
+      <Card padding={0}>
+        <Section padding={3} dividers={["bottom"]}>
+          <HStack gap={3} align="center" wrap="wrap">
+            <HStack gap={1}>
+              <IconButton href={qs({ date: prev })} size="sm" label="Previous" icon={<AppIcon name="ChevronLeft" size="sm" />} />
+              <IconButton href={qs({ date: next })} size="sm" label="Next" icon={<AppIcon name="ChevronRight" size="sm" />} />
+            </HStack>
+            <Heading level={2}>{title}</Heading>
+            <Button href={qs({ date: today })} variant="ghost" size="sm" label="Today" />
+            <StackItem size="fill" />
+            <HStack gap={3} align="center" wrap="wrap">
+              <HStack gap={1}>
+                {PLATFORM_ORDER.map((p) => (
+                  <Link key={p} href={qs({ platform: platform === p ? null : p })} tooltip={`Only ${PLATFORMS[p].label}`} label={`Only ${PLATFORMS[p].label}`}>
+                    <Card padding={1} variant={platform === p ? "blue" : "transparent"}>
+                      <PlatformIcon platform={p} size={24} />
+                    </Card>
+                  </Link>
+                ))}
+              </HStack>
+              <LinkTabs
+                value={view}
+                tabs={[
+                  { value: "month", label: "Month", href: qs({ view: "month" }) },
+                  { value: "week", label: "Week", href: qs({ view: "week" }) },
+                ]}
+              />
+            </HStack>
+          </HStack>
+        </Section>
+        <CalendarGrid days={days} items={items} canCreate={canCreate} tall={view === "week"} />
+      </Card>
+    </VStack>
   );
 }

@@ -1,6 +1,15 @@
-import Link from "next/link";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarX2, Copy, ExternalLink, MessageSquareWarning, RotateCw, Trash2, XCircle } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { db } from "@/lib/db";
 import { requestNow } from "@/lib/request-time";
 import { can, getAppContext } from "@/lib/access";
@@ -75,95 +84,98 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const deletable = canEdit && !post.variants.some((v) => ["PUBLISHED", "QUEUED", "PUBLISHING", "SUBMITTED"].includes(v.status));
 
   return (
-    <>
-      <Link href="/posts" className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2 hover:text-primary">
-        <ArrowLeft size={14} /> Posts
-      </Link>
-      <PageHeader
-        title={post.title}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <StatusPill status={display} />
-            <span className="flex items-center gap-1.5">
-              <BrandDot color={post.brand.color} /> {post.brand.name}
-            </span>
-            <span className="text-muted">·</span>
-            <span>by {post.createdBy.name}</span>
-            {post.scheduledAt && (
+    <VStack gap={6}>
+      <VStack gap={2}>
+        <HStack>
+          <Button href="/posts" variant="ghost" size="sm" label="Posts" icon={<AppIcon name="ArrowLeft" />} />
+        </HStack>
+        <PageHeader
+          title={post.title}
+          subtitle={
+            <HStack as="span" gap={2} align="center" wrap="wrap">
+              <StatusPill status={display} />
+              <HStack as="span" gap={1.5} align="center">
+                <BrandDot color={post.brand.color} /> {post.brand.name}
+              </HStack>
+              <Text>·</Text>
+              <Text>by {post.createdBy.name}</Text>
+              {post.scheduledAt && (
+                <>
+                  <Text>·</Text>
+                  <Text>
+                    {fmtDateTime(post.scheduledAt, tz)} {tzLabel(tz)}
+                  </Text>
+                </>
+              )}
+            </HStack>
+          }
+          actions={
+            canEdit && (
               <>
-                <span className="text-muted">·</span>
-                <span>{fmtDateTime(post.scheduledAt, tz)} {tzLabel(tz)}</span>
+                {["SCHEDULED", "APPROVED"].includes(post.status) && !locked && (
+                  <ActionButton action={unschedulePost.bind(null, post.id)} confirm="Move this post back to drafts? Nothing will publish." label="Unschedule" icon={<AppIcon name="CalendarX2" size="sm" />} />
+                )}
+                <ActionButton action={duplicatePost.bind(null, post.id)} then="result" label="Duplicate" icon={<AppIcon name="Copy" size="sm" />} />
+                {deletable && (
+                  <ActionButton action={deletePost.bind(null, post.id)} confirm="Delete this post? This can't be undone." then="/posts" variant="destructive" label="Delete" icon={<AppIcon name="Trash2" size="sm" />} />
+                )}
               </>
-            )}
-          </span>
-        }
-        actions={
-          canEdit && (
-            <>
-              {["SCHEDULED", "APPROVED"].includes(post.status) && !locked && (
-                <ActionButton action={unschedulePost.bind(null, post.id)} confirm="Move this post back to drafts? Nothing will publish." className="btn btn-outline">
-                  <CalendarX2 size={15} /> Unschedule
-                </ActionButton>
-              )}
-              <ActionButton action={duplicatePost.bind(null, post.id)} then="result" className="btn btn-outline">
-                <Copy size={15} /> Duplicate
-              </ActionButton>
-              {deletable && (
-                <ActionButton action={deletePost.bind(null, post.id)} confirm="Delete this post? This can't be undone." then="/posts" className="btn btn-danger">
-                  <Trash2 size={15} /> Delete
-                </ActionButton>
-              )}
-            </>
-          )
-        }
-      />
+            )
+          }
+        />
+      </VStack>
 
       {lastRejection && (
-        <div className="mb-4 flex items-start gap-3 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
-          <MessageSquareWarning size={17} className="mt-px shrink-0" />
-          <div>
-            <div className="font-semibold">{lastRejection.reviewer?.name} asked for changes</div>
-            <p className="mt-0.5">{lastRejection.comment}</p>
-            <p className="mt-1 text-[12px] opacity-80">Edit and submit again when it&apos;s ready.</p>
-          </div>
-        </div>
+        <Banner
+          status="error"
+          title={`${lastRejection.reviewer?.name} asked for changes`}
+          description={
+            <>
+              {lastRejection.comment} Edit and submit again when it&apos;s ready.
+            </>
+          }
+        />
       )}
 
       {post.status === "READY_FOR_REVIEW" && (
-        <section className="card card-pad mb-[18px] border-[#FCE3BF] bg-[#FFFBF5] dark:border-amber-900/50 dark:bg-amber-950/10">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-[15px] font-bold">Waiting for review</h2>
-              <p className="mt-0.5 text-[12.5px] text-ink-2">
+        <Card variant="yellow">
+          <HStack gap={4} justify="between" align="start" wrap="wrap">
+            <VStack gap={1}>
+              <Heading level={2}>Waiting for review</Heading>
+              <Text type="supporting">
                 Submitted by {pending?.requestedBy.name ?? post.createdBy.name} {pending ? timeAgo(pending.createdAt) : ""}. {post.brand.name} needs approval before anything is scheduled.
-              </p>
-            </div>
+              </Text>
+            </VStack>
             {canApprove && <ReviewPanel postId={post.id} selfApprovalBlocked={post.createdById === ctx.user.id && !post.brand.allowSelfApproval && !ctx.user.isSuperAdmin} />}
-          </div>
-        </section>
+          </HStack>
+        </Card>
       )}
 
       {scheduledVariants.length > 0 && (
-        <section className="card mb-[18px] overflow-hidden">
-          <div className="flex items-center justify-between px-6 pb-2 pt-5">
-            <h2 className="text-[16px] font-bold">Publishing</h2>
-            <span className="text-[12px] text-muted">Each platform publishes and fails independently</span>
-          </div>
-          <div>
+        <Card padding={0}>
+          <HStack justify="between" align="center" wrap="wrap" gap={2} padding={4}>
+            <Heading level={2}>Publishing</Heading>
+            <Text type="supporting">Each platform publishes and fails independently</Text>
+          </HStack>
+          <List hasDividers>
             {post.variants.map((v) => {
               const s = VARIANT_STATUS[v.status];
               const vLogs = logs.filter((l) => l.variantId === v.id);
               return (
-                <div key={v.id} className="list-row px-6 py-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <PlatformIcon platform={v.account.platform} size={30} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
-                        {v.account.displayName}
-                        <StatusPill status={s} />
-                        {v.account.isSimulated && <Pill tone="slate" dot={false}>Sandbox</Pill>}
-                      </div>
-                      <div className="mt-0.5 text-[12px] text-muted">
+                <ListItem
+                  key={v.id}
+                  align="start"
+                  startContent={<PlatformIcon platform={v.account.platform} size={30} />}
+                  label={
+                    <HStack gap={2} align="center" wrap="wrap">
+                      <Text weight="semibold">{v.account.displayName}</Text>
+                      <StatusPill status={s} />
+                      {v.account.isSimulated && <Pill tone="slate">Sandbox</Pill>}
+                    </HStack>
+                  }
+                  description={
+                    <VStack gap={2}>
+                      <Text type="supporting">
                         {v.status === "PUBLISHED"
                           ? `Published ${fmtDateTime(v.publishedAt, tz)}${v.account.isSimulated ? " · simulated, nothing posted publicly" : ""}`
                           : v.status === "AWAITING_RETRY"
@@ -172,53 +184,57 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                               ? `${["DRAFT", "CANCELLED"].includes(v.status) ? "Planned for" : "Due"} ${fmtDateTime(v.publishAt, tz)}`
                               : "No time set"}
                         {v.attempts > 0 && v.status !== "AWAITING_RETRY" ? ` · ${v.attempts} attempt${v.attempts === 1 ? "" : "s"}` : ""}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                      </Text>
+                      {v.status === "PUBLISHED" && vLogs[0]?.outcome === "published" && vLogs[0].message && <Banner status="warning" title={vLogs[0].message} />}
+                      {v.lastError && v.status !== "PUBLISHED" && <Banner status="error" title={errorClassLabel(v.lastErrorClass)} description={v.lastError} />}
+                      {vLogs.length > 0 && (
+                        <Collapsible defaultIsOpen={false} chevronPosition="start" trigger={<Text type="supporting" weight="semibold">Publish log ({vLogs.length})</Text>}>
+                          <VStack gap={1}>
+                            {vLogs.map((l) => (
+                              <Code key={l.id}>
+                                {fmtDateTime(l.startedAt, tz)} · attempt {l.attempt} · {l.outcome}
+                                {l.errorClass ? ` · ${l.errorClass}` : ""}
+                                {l.message ? ` — ${l.message}` : ""}
+                              </Code>
+                            ))}
+                          </VStack>
+                        </Collapsible>
+                      )}
+                    </VStack>
+                  }
+                  endContent={
+                    <HStack gap={2} wrap="wrap">
                       {v.permalink && (
-                        <a href={v.permalink} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">
-                          <ExternalLink size={13} /> View on {PLATFORMS[v.account.platform].label}
-                        </a>
+                        <Button href={v.permalink} target="_blank" rel="noreferrer" size="sm" label={`View on ${PLATFORMS[v.account.platform].label}`} icon={<AppIcon name="ExternalLink" size="xsm" />} />
                       )}
                       {canEdit && ["FAILED", "PAUSED"].includes(v.status) && (
-                        <ActionButton action={retryVariant.bind(null, v.id)} className="btn btn-primary btn-sm" disabled={v.account.status !== "CONNECTED"} title={v.account.status !== "CONNECTED" ? "Reconnect the account first" : undefined}>
-                          <RotateCw size={13} /> Retry now
-                        </ActionButton>
+                        <ActionButton
+                          action={retryVariant.bind(null, v.id)}
+                          variant="primary"
+                          size="sm"
+                          label="Retry now"
+                          icon={<AppIcon name="RotateCw" size="xsm" />}
+                          disabled={v.account.status !== "CONNECTED"}
+                          title={v.account.status !== "CONNECTED" ? "Reconnect the account first" : undefined}
+                        />
                       )}
                       {canEdit && ["SCHEDULED", "PAUSED", "AWAITING_RETRY", "FAILED"].includes(v.status) && !locked && (
-                        <ActionButton action={cancelVariant.bind(null, v.id)} confirm={`Stop this from publishing to ${PLATFORMS[v.account.platform].label}?`} className="btn btn-ghost btn-sm">
-                          <XCircle size={13} /> Cancel
-                        </ActionButton>
+                        <ActionButton
+                          action={cancelVariant.bind(null, v.id)}
+                          confirm={`Stop this from publishing to ${PLATFORMS[v.account.platform].label}?`}
+                          variant="ghost"
+                          size="sm"
+                          label="Cancel"
+                          icon={<AppIcon name="XCircle" size="xsm" />}
+                        />
                       )}
-                    </div>
-                  </div>
-                  {v.status === "PUBLISHED" && vLogs[0]?.outcome === "published" && vLogs[0].message && (
-                    <div className="ml-[42px] mt-2.5 rounded-[10px] bg-[#FFF8EE] px-3 py-2 text-[12.5px] text-[#92400E] dark:bg-amber-950/30 dark:text-amber-200">{vLogs[0].message}</div>
-                  )}
-                  {v.lastError && v.status !== "PUBLISHED" && (
-                    <div className="ml-[42px] mt-2.5 rounded-[10px] bg-red-50 px-3 py-2 text-[12.5px] text-red-800 dark:bg-red-950/40 dark:text-red-200">
-                      <span className="font-semibold">{errorClassLabel(v.lastErrorClass)}:</span> {v.lastError}
-                    </div>
-                  )}
-                  {vLogs.length > 0 && (
-                    <details className="ml-[42px] mt-2 text-[12px]">
-                      <summary className="cursor-pointer font-semibold text-ink-2">Publish log ({vLogs.length})</summary>
-                      <ul className="mt-2 space-y-1 font-mono text-[11.5px] text-ink-2">
-                        {vLogs.map((l) => (
-                          <li key={l.id}>
-                            {fmtDateTime(l.startedAt, tz)} · attempt {l.attempt} · {l.outcome}
-                            {l.errorClass ? ` · ${l.errorClass}` : ""}
-                            {l.message ? ` — ${l.message}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
+                    </HStack>
+                  }
+                />
               );
             })}
-          </div>
-        </section>
+          </List>
+        </Card>
       )}
 
       <PostEditor
@@ -232,26 +248,30 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       />
 
       {post.approvals.length > 0 && (
-        <section className="card card-pad mt-[18px]">
-          <h2 className="mb-3 text-[15px] font-bold">Review history</h2>
-          <ul className="space-y-3">
-            {post.approvals.map((a) => (
-              <li key={a.id} className="flex gap-3 text-[13px]">
-                <Initials name={(a.reviewer ?? a.requestedBy).name} size={30} />
-                <div>
-                  <div>
-                    <span className="font-semibold">{a.decision === "PENDING" ? a.requestedBy.name : a.reviewer?.name ?? "System"}</span>{" "}
-                    <span className="text-ink-2">{a.decision === "PENDING" ? "submitted for review" : a.decision === "APPROVED" ? "approved" : a.reviewer ? "requested changes" : "superseded"}</span>{" "}
-                    <span className="text-[12px] text-muted">· {timeAgo(a.decidedAt ?? a.createdAt)}</span>
-                  </div>
-                  {a.comment && a.reviewer && <p className="mt-0.5 text-ink-2">&ldquo;{a.comment}&rdquo;</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Card>
+          <VStack gap={3}>
+            <Heading level={2}>Review history</Heading>
+            <List edge="flush">
+              {post.approvals.map((a) => (
+                <ListItem
+                  key={a.id}
+                  align="start"
+                  startContent={<Initials name={(a.reviewer ?? a.requestedBy).name} size={32} />}
+                  label={
+                    <Text>
+                      <Text weight="semibold">{a.decision === "PENDING" ? a.requestedBy.name : (a.reviewer?.name ?? "System")}</Text>{" "}
+                      <Text color="secondary">{a.decision === "PENDING" ? "submitted for review" : a.decision === "APPROVED" ? "approved" : a.reviewer ? "requested changes" : "superseded"}</Text>{" "}
+                      <Text type="supporting">· {timeAgo(a.decidedAt ?? a.createdAt)}</Text>
+                    </Text>
+                  }
+                  description={a.comment && a.reviewer ? <Text color="secondary">&ldquo;{a.comment}&rdquo;</Text> : undefined}
+                />
+              ))}
+            </List>
+          </VStack>
+        </Card>
       )}
-    </>
+    </VStack>
   );
 }
 

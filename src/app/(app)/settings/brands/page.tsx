@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { VStack } from "@astryxdesign/core/VStack";
 import { db } from "@/lib/db";
 import { can, getAppContext } from "@/lib/access";
 import { PageHeader } from "@/components/ui";
@@ -61,9 +62,9 @@ export default async function BrandsPage() {
   }));
 
   return (
-    <>
+    <VStack gap={6}>
       <PageHeader title="Brands" subtitle="Organisations and their brands. Every post, asset, account and report belongs to exactly one brand." />
       <BrandsAdmin orgs={rows} isSuperAdmin={ctx.user.isSuperAdmin} />
-    </>
+    </VStack>
   );
 }

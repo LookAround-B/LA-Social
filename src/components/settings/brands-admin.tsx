@@ -2,11 +2,24 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronDown, Plus } from "lucide-react";
+import { Building2, Plus } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Section } from "@astryxdesign/core/Section";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createOrganisation, type BrandInputT } from "@/actions/admin";
 import { toast } from "@/lib/toast";
 import { BrandDot, Pill } from "@/components/ui";
 import { BrandForm } from "./brand-form";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 export type OrgRow = {
   id: string;
@@ -21,53 +34,63 @@ export function BrandsAdmin({ orgs, isSuperAdmin }: { orgs: OrgRow[]; isSuperAdm
   const [adding, setAdding] = useState<string | null>(null);
 
   return (
-    <div className="space-y-[18px]">
+    <VStack gap={4}>
       {orgs.map((o) => (
-        <section key={o.id} className="card overflow-hidden">
-          <div className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-              <Building2 size={19} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[16px] font-bold">{o.name}</h2>
-              {o.description && <p className="text-[12.5px] text-ink-2">{o.description}</p>}
-            </div>
-            {o.canAddBrand && (
-              <button className="btn btn-outline btn-sm" onClick={() => setAdding(adding === o.id ? null : o.id)}>
-                <Plus size={14} /> Add brand
-              </button>
-            )}
-          </div>
+        <Card key={o.id} padding={0}>
+          <HStack gap={3} align="center" wrap="wrap" padding={4}>
+            <Card variant="blue" padding={2}>
+              <Icon icon={Building2} size="md" color="accent" />
+            </Card>
+            <StackItem size="fill"><VStack gap={0}>
+              <Heading level={2}>{o.name}</Heading>
+              {o.description && <Text type="supporting">{o.description}</Text>}
+            </VStack></StackItem>
+            {o.canAddBrand && <Button size="sm" label="Add brand" icon={<Icon icon={Plus} size="sm" />} onClick={() => setAdding(adding === o.id ? null : o.id)} />}
+          </HStack>
           {adding === o.id && (
-            <div className="border-b border-line bg-surface-alt px-6 py-5">
+            <Section variant="muted" dividers={["top"]}>
               <BrandForm mode="create" orgId={o.id} onDone={() => setAdding(null)} />
-            </div>
+            </Section>
           )}
           {o.brands.map((b) => (
-            <div key={b.id} className="border-b border-line-soft last:border-b-0">
-              <button className="flex w-full items-center gap-3 px-6 py-3.5 text-left hover:bg-surface-alt disabled:cursor-default" onClick={() => setOpen(open === b.id ? null : b.id)} disabled={!b.canEdit}>
-                <BrandDot color={b.form.color} size={11} />
-                <span className="min-w-0 flex-1">
-                  <span className="text-[14px] font-semibold">{b.name}</span>
-                  <span className="ml-2 text-[12px] text-muted">
-                    {b.accounts} account{b.accounts === 1 ? "" : "s"} · {b.posts} post{b.posts === 1 ? "" : "s"} · {b.form.timezone}
-                  </span>
-                </span>
-                {b.status === "ARCHIVED" ? <Pill tone="slate">Archived</Pill> : b.approvalRequired ? <Pill tone="amber">Approval on</Pill> : <Pill tone="green">No approval</Pill>}
-                {b.canEdit && <ChevronDown size={16} className={`text-muted transition ${open === b.id ? "rotate-180" : ""}`} />}
-              </button>
-              {open === b.id && b.canEdit && (
-                <div className="bg-surface-alt px-6 py-5">
-                  <BrandForm mode="edit" brandId={b.id} initial={b.form} canArchive={b.canArchive && b.status !== "ARCHIVED"} onDone={() => setOpen(null)} />
-                </div>
-              )}
-            </div>
+            <Section key={b.id} padding={0} dividers={["top"]}>
+              <VStack paddingInline={4} paddingBlock={3}>
+                <Collapsible
+                  isOpen={open === b.id && b.canEdit}
+                  isDisabled={!b.canEdit}
+                  onOpenChange={(isOpen) => setOpen(isOpen ? b.id : null)}
+                  trigger={
+                    <HStack gap={3} align="center" width="100%">
+                      <BrandDot color={b.form.color} size={11} />
+                      <StackItem size="fill"><VStack gap={0}>
+                        <Text weight="semibold">{b.name}</Text>
+                        <Text type="supporting">
+                          {b.accounts} account{b.accounts === 1 ? "" : "s"} · {b.posts} post{b.posts === 1 ? "" : "s"} · {b.form.timezone}
+                        </Text>
+                      </VStack></StackItem>
+                      {b.status === "ARCHIVED" ? <Pill tone="slate">Archived</Pill> : b.approvalRequired ? <Pill tone="amber">Approval on</Pill> : <Pill tone="green">No approval</Pill>}
+                    </HStack>
+                  }
+                >
+                  <VStack paddingBlockStart={4}>
+                    <BrandForm mode="edit" brandId={b.id} initial={b.form} canArchive={b.canArchive && b.status !== "ARCHIVED"} onDone={() => setOpen(null)} />
+                  </VStack>
+                </Collapsible>
+              </VStack>
+            </Section>
           ))}
-          {o.brands.length === 0 && <p className="px-6 py-5 text-[13px] text-muted">No brands yet.</p>}
-        </section>
+          {o.brands.length === 0 && (
+            <>
+              <Divider />
+              <VStack padding={4}>
+                <Text color="secondary">No brands yet.</Text>
+              </VStack>
+            </>
+          )}
+        </Card>
       ))}
       {isSuperAdmin && <NewOrg />}
-    </div>
+    </VStack>
   );
 }
 
@@ -79,42 +102,35 @@ function NewOrg() {
   const [pending, start] = useTransition();
   if (!open)
     return (
-      <button className="btn btn-outline" onClick={() => setOpen(true)}>
-        <Plus size={15} /> New organisation
-      </button>
+      <HStack>
+        <Button label="New organisation" icon={<Icon icon={Plus} size="sm" />} onClick={() => setOpen(true)} />
+      </HStack>
     );
   return (
-    <form
-      className="card card-pad grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_2fr_auto]"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await createOrganisation(name, desc);
-          if (!r.ok) return toast(r.error, false);
-          toast(r.message ?? "Created.");
-          setOpen(false);
-          setName("");
-          setDesc("");
-          router.refresh();
-        });
-      }}
-    >
-      <div>
-        <label className="label">Organisation name</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
-      </div>
-      <div>
-        <label className="label">Description</label>
-        <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} />
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-        <button className="btn btn-primary" disabled={pending}>
-          Create
-        </button>
-      </div>
-    </form>
+    <Card>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const r = await createOrganisation(name, desc);
+            if (!r.ok) return toast(r.error, false);
+            toast(r.message ?? "Created.");
+            setOpen(false);
+            setName("");
+            setDesc("");
+            router.refresh();
+          });
+        }}
+      >
+        <Grid columns={{ minWidth: 240, max: 3 }} gap={3} align="end">
+          <TextInput label="Organisation name" isRequired value={name} onChange={setName} />
+          <TextInput label="Description" value={desc} onChange={setDesc} />
+          <HStack gap={2}>
+            <Button variant="ghost" label="Cancel" onClick={() => setOpen(false)} />
+            <Button type="submit" variant="primary" label="Create" isLoading={pending} />
+          </HStack>
+        </Grid>
+      </form>
+    </Card>
   );
 }

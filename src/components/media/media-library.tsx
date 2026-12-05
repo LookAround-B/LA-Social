@@ -1,17 +1,37 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
-import { FileText, Folder, FolderPlus, Images, Play, Search, Trash2, Upload, X } from "lucide-react";
+import { FileText, Folder, FolderPlus, Images, Trash2 } from "lucide-react";
+import { Icon } from "@astryxdesign/core/Icon";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { Grid } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { MediaKind, PostStatus } from "@prisma/client";
 import { createFolder, deleteAsset, updateAsset } from "@/actions/media";
 import { ACCEPT_ATTR, fmtBytes } from "@/lib/media";
 import { POST_STATUS } from "@/lib/status";
 import { toast } from "@/lib/toast";
-import { BrandDot, EmptyState, StatusPill, cn } from "@/components/ui";
+import { BrandDot, EmptyState, StatusPill } from "@/components/ui";
+import { SearchBox } from "@/components/search-box";
 import { useUploader } from "./use-uploader";
 import { UploadList } from "./upload-list";
+import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { Center } from "@astryxdesign/core/Center";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { StackItem } from "@astryxdesign/core/Stack";
 
 export type MediaRow = {
   id: string;
@@ -54,7 +74,6 @@ export function MediaLibrary({
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
   const [uploadBrand, setUploadBrand] = useState(uploadBrands[0]?.id ?? "");
-  const [dragOver, setDragOver] = useState(false);
   const onUploaded = useCallback(() => router.refresh(), [router]);
   const currentFolder = folders.find((f) => f.id === filters.folder);
   const { items, uploadFiles, dismiss } = useUploader({
@@ -74,126 +93,120 @@ export function MediaLibrary({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[220px_1fr]">
-      <aside className="space-y-4">
-        <div className="card p-2">
-          <Link href={href({ folder: null })} className="nav-link" data-active={!filters.folder}>
-            <Images size={16} /> All media
-          </Link>
-          {folders.map((f) => (
-            <Link key={f.id} href={href({ folder: f.id })} className="nav-link" data-active={filters.folder === f.id}>
-              <Folder size={16} />
-              <span className="min-w-0 flex-1 truncate">{f.name}</span>
-              <span className="text-[11px] text-muted">{f.count}</span>
-            </Link>
-          ))}
+    <HStack gap={4} align="start">
+      <VStack gap={4} width={224}>
+        <Card padding={1}>
+          <List density="compact">
+            <ListItem href={href({ folder: null })} isSelected={!filters.folder} startContent={<Icon icon={Images} size="sm" />} label="All media" />
+            {folders.map((f) => (
+              <ListItem key={f.id} href={href({ folder: f.id })} isSelected={filters.folder === f.id} startContent={<Icon icon={Folder} size="sm" />} label={f.name} endContent={<Text type="supporting">{f.count}</Text>} />
+            ))}
+          </List>
           {uploadBrand && <NewFolder brandId={uploadBrand} />}
-        </div>
-        <div className="card p-2">
-          {([null, "IMAGE", "VIDEO", "PDF"] as const).map((k) => (
-            <Link key={k ?? "all"} href={href({ kind: k })} className="nav-link" data-active={filters.kind === k}>
-              {k === null ? "All types" : k === "IMAGE" ? "Images" : k === "VIDEO" ? "Videos" : "Documents"}
-            </Link>
-          ))}
-        </div>
-      </aside>
+        </Card>
+        <Card padding={1}>
+          <List density="compact">
+            {([null, "IMAGE", "VIDEO", "PDF"] as const).map((k) => (
+              <ListItem key={k ?? "all"} href={href({ kind: k })} isSelected={filters.kind === k} label={k === null ? "All types" : k === "IMAGE" ? "Images" : k === "VIDEO" ? "Videos" : "Documents"} />
+            ))}
+          </List>
+        </Card>
+      </VStack>
 
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <form action="/media" className="relative min-w-[220px] flex-1">
-            {filters.kind && <input type="hidden" name="kind" value={filters.kind} />}
-            {filters.folder && <input type="hidden" name="folder" value={filters.folder} />}
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input name="q" defaultValue={filters.q} className="input pl-9" placeholder="Search by name or tag" />
-          </form>
+      <StackItem size="fill">
+        <VStack gap={4}>
+          <HStack gap={3} align="center" wrap="wrap">
+            <StackItem size="fill">
+              <form action="/media">
+                {filters.kind && <input type="hidden" name="kind" value={filters.kind} />}
+                {filters.folder && <input type="hidden" name="folder" value={filters.folder} />}
+                <SearchBox name="q" defaultValue={filters.q} label="Search media" placeholder="Search by name or tag" />
+              </form>
+            </StackItem>
+            {uploadBrands.length > 1 && (
+              <Selector
+                label="Upload to brand"
+                isLabelHidden
+                width={220}
+                value={uploadBrand}
+                onChange={(v) => v && setUploadBrand(v)}
+                options={uploadBrands.map((b) => ({ value: b.id, label: `Upload to ${b.name}` }))}
+              />
+            )}
+          </HStack>
+
           {uploadBrands.length > 0 && (
-            <>
-              {uploadBrands.length > 1 && (
-                <select className="select w-auto" value={uploadBrand} onChange={(e) => setUploadBrand(e.target.value)} aria-label="Upload to brand">
-                  {uploadBrands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      Upload to {b.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <label className="btn btn-primary cursor-pointer">
-                <Upload size={15} /> Upload
-                <input type="file" className="hidden" multiple accept={ACCEPT_ATTR} onChange={(e) => e.target.files && uploadFiles(e.target.files)} />
-              </label>
-            </>
-          )}
-        </div>
-
-        <UploadList items={items} onDismiss={dismiss} />
-
-        <div
-          className={cn("card min-h-[320px] p-4 transition", dragOver && "ring-2 ring-primary-line")}
-          onDragOver={(e) => {
-            if (!uploadBrand || !e.dataTransfer.types.includes("Files")) return;
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            if (uploadBrand && e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
-          }}
-        >
-          {rows.length === 0 ? (
-            <EmptyState
-              icon={<Images size={22} />}
-              title={filters.q || filters.kind || filters.folder ? "Nothing matches" : "No media yet"}
-              body={uploadBrands.length ? "Drop files here or use Upload. Large videos go straight to storage, so size isn't a problem." : undefined}
+            <FileInput
+              label="Upload media"
+              isLabelHidden
+              mode="dropzone"
+              isMultiple
+              accept={ACCEPT_ATTR}
+              placeholder="Drop files here or choose files. Large videos go straight to storage."
+              value={[]}
+              onChange={(f) => f && uploadFiles(Array.isArray(f) ? f : [f])}
             />
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-              {rows.map((r) => (
-                <button key={r.id} onClick={() => setSelected(r.id)} className={cn("overflow-hidden rounded-[14px] border text-left transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(30,40,90,.10)]", selected === r.id ? "border-primary ring-2 ring-primary-line" : "border-line")}>
-                  <Thumb row={r} />
-                  <div className="px-2.5 py-2">
-                    <div className="truncate text-[12px] font-semibold">{r.name}</div>
-                    <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-muted">
-                      {showBrand && (
-                        <>
-                          <BrandDot color={r.brandColor} size={6} /> {r.brandName} ·
-                        </>
-                      )}
-                      {fmtBytes(r.size)}
-                      {r.usages.length > 0 && ` · used ${r.usages.length}×`}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
           )}
-        </div>
-      </div>
 
-      {sel && <Details key={sel.id} row={sel} folders={folders.filter((f) => f.brandId === sel.brandId)} onClose={() => setSelected(null)} />}
-    </div>
+          <UploadList items={items} onDismiss={dismiss} />
+
+          <Card minHeight={320}>
+            {rows.length === 0 ? (
+              <EmptyState
+                icon={<Icon icon={Images} size="lg" />}
+                title={filters.q || filters.kind || filters.folder ? "Nothing matches" : "No media yet"}
+                body={uploadBrands.length ? "Upload files above to start this library." : undefined}
+              />
+            ) : (
+              <Grid columns={{ minWidth: 150, max: 5 }} gap={3}>
+                {rows.map((r) => (
+                  <ClickableCard key={r.id} label={r.name} padding={0} variant={selected === r.id ? "blue" : "default"} onClick={() => setSelected(r.id)}>
+                    <Thumb row={r} />
+                    <VStack gap={0.5} paddingInline={2} paddingBlock={2}>
+                      <Text type="supporting" weight="semibold" color="primary" maxLines={1}>
+                        {r.name}
+                      </Text>
+                      <HStack gap={1} align="center">
+                        {showBrand && <BrandDot color={r.brandColor} size={6} />}
+                        <Text type="supporting" maxLines={1}>
+                          {showBrand && `${r.brandName} · `}
+                          {r.durationSec ? `${Math.round(r.durationSec)}s · ` : ""}
+                          {fmtBytes(r.size)}
+                          {r.usages.length > 0 && ` · used ${r.usages.length}×`}
+                        </Text>
+                      </HStack>
+                    </VStack>
+                  </ClickableCard>
+                ))}
+              </Grid>
+            )}
+          </Card>
+        </VStack>
+      </StackItem>
+
+      <Drawer isOpen={!!sel} onOpenChange={(o) => !o && setSelected(null)} label={sel?.name ?? "Media details"} width={400}>
+        {sel && <Details key={sel.id} row={sel} folders={folders.filter((f) => f.brandId === sel.brandId)} onClose={() => setSelected(null)} />}
+      </Drawer>
+    </HStack>
   );
 }
 
 function Thumb({ row }: { row: MediaRow }) {
+  if (row.kind === "PDF")
+    return (
+      <Center height={150}>
+        <Icon icon={FileText} size="lg" color="secondary" />
+      </Center>
+    );
   return (
-    <div className="relative aspect-square bg-surface-alt">
+    <AspectRatio ratio={1} fit="cover">
       {row.kind === "IMAGE" ? (
         // eslint-disable-next-line @next/next/no-img-element -- user media preview
-        <img src={row.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-      ) : row.kind === "VIDEO" ? (
-        <div className="relative flex h-full items-center justify-center bg-[#13152B]">
-          <video src={row.url} muted preload="metadata" className="absolute inset-0 h-full w-full object-cover opacity-75" />
-          <Play size={22} fill="white" className="relative text-white" />
-          {row.durationSec ? <span className="absolute bottom-1.5 right-1.5 rounded bg-black/60 px-1.5 text-[10px] font-semibold text-white">{Math.round(row.durationSec)}s</span> : null}
-        </div>
+        <img src={row.url} alt="" loading="lazy" />
       ) : (
-        <div className="flex h-full items-center justify-center text-muted">
-          <FileText size={28} />
-        </div>
+        <video src={row.url} muted preload="metadata" aria-label="Video" />
       )}
-    </div>
+    </AspectRatio>
   );
 }
 
@@ -204,13 +217,12 @@ function NewFolder({ brandId }: { brandId: string }) {
   const [pending, start] = useTransition();
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} className="nav-link w-full text-primary">
-        <FolderPlus size={16} /> New folder
-      </button>
+      <List density="compact">
+        <ListItem onClick={() => setOpen(true)} startContent={<Icon icon={FolderPlus} size="sm" color="accent" />} label={<Text color="accent">New folder</Text>} />
+      </List>
     );
   return (
     <form
-      className="flex gap-1.5 p-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -224,10 +236,10 @@ function NewFolder({ brandId }: { brandId: string }) {
         });
       }}
     >
-      <input autoFocus className="input py-1.5 text-[13px]" value={name} onChange={(e) => setName(e.target.value)} placeholder="Folder name" disabled={pending} />
-      <button className="btn btn-outline btn-sm" disabled={pending || !name.trim()}>
-        Add
-      </button>
+      <HStack gap={1.5} padding={1.5} align="center">
+        <TextInput label="Folder name" isLabelHidden size="sm" hasAutoFocus value={name} onChange={setName} placeholder="Folder name" isDisabled={pending} />
+        <Button type="submit" size="sm" label="Add" isLoading={pending} isDisabled={!name.trim()} />
+      </HStack>
     </form>
   );
 }
@@ -237,6 +249,7 @@ function Details({ row, folders, onClose }: { row: MediaRow; folders: FolderRow[
   const [name, setName] = useState(row.name);
   const [tags, setTags] = useState(row.tags.join(", "));
   const [folderId, setFolderId] = useState(row.folderId ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
 
   const save = () =>
@@ -248,10 +261,10 @@ function Details({ row, folders, onClose }: { row: MediaRow; folders: FolderRow[
         router.refresh();
       }
     });
-  const remove = () => {
-    if (!window.confirm(`Delete ${row.name}?`)) return;
+  const remove = () =>
     start(async () => {
       const r = await deleteAsset(row.id);
+      setConfirmDelete(false);
       if (!r.ok) toast(r.error, false);
       else {
         toast(r.message ?? "Deleted.");
@@ -259,111 +272,85 @@ function Details({ row, folders, onClose }: { row: MediaRow; folders: FolderRow[
         router.refresh();
       }
     });
-  };
 
   return (
-    <div className="fixed inset-0 z-[150] flex justify-end bg-[#0A0E1C]/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="view-enter flex h-full w-full max-w-[400px] flex-col overflow-y-auto border-l border-line bg-surface shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{row.name}</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-icon" aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="space-y-4 p-5">
-          <div className="overflow-hidden rounded-[14px] border border-line">
-            {row.kind === "VIDEO" ? (
-              <video src={row.url} controls className="max-h-[300px] w-full bg-black" />
-            ) : row.kind === "IMAGE" ? (
-              // eslint-disable-next-line @next/next/no-img-element -- user media preview
-              <img src={row.url} alt="" className="max-h-[300px] w-full object-contain" />
-            ) : (
-              <a href={row.url} target="_blank" rel="noreferrer" className="flex h-32 items-center justify-center gap-2 text-[13px] font-semibold text-primary">
-                <FileText size={20} /> Open document
-              </a>
-            )}
-          </div>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[12.5px]">
-            <dt className="text-muted">Brand</dt>
-            <dd className="flex items-center gap-1.5 font-medium">
+    <VStack gap={4}>
+      <DrawerHeader title={row.name} onOpenChange={(o) => !o && onClose()} />
+      <VStack gap={4} paddingInline={5} paddingBlockEnd={5}>
+        <Card padding={0}>
+          {row.kind === "VIDEO" || row.kind === "IMAGE" ? (
+            <AspectRatio ratio={row.width && row.height ? Math.max(row.width / row.height, 1) : 16 / 9} fit="contain">
+              {row.kind === "VIDEO" ? (
+                <video src={row.url} controls />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- user media preview
+                <img src={row.url} alt="" />
+              )}
+            </AspectRatio>
+          ) : (
+            <HStack justify="center" align="center" height={128}>
+              <Button href={row.url} target="_blank" rel="noreferrer" variant="ghost" label="Open document" icon={<Icon icon={FileText} size="md" />} />
+            </HStack>
+          )}
+        </Card>
+        <MetadataList label={{ width: 110 }}>
+          <MetadataListItem label="Brand">
+            <HStack as="span" gap={1.5} align="center">
               <BrandDot color={row.brandColor} size={7} /> {row.brandName}
-            </dd>
-            <dt className="text-muted">Type</dt>
-            <dd className="font-medium">{row.mime}</dd>
-            <dt className="text-muted">Size</dt>
-            <dd className="font-medium">{fmtBytes(row.size)}</dd>
-            {row.width && row.height && (
-              <>
-                <dt className="text-muted">Dimensions</dt>
-                <dd className="font-medium">
-                  {row.width}×{row.height}
-                </dd>
-              </>
-            )}
-            {row.durationSec != null && (
-              <>
-                <dt className="text-muted">Duration</dt>
-                <dd className="font-medium">{row.durationSec.toFixed(1)}s</dd>
-              </>
-            )}
-            <dt className="text-muted">Uploaded</dt>
-            <dd className="font-medium">
-              {new Date(row.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {row.uploader}
-            </dd>
-          </dl>
+            </HStack>
+          </MetadataListItem>
+          <MetadataListItem label="Type">{row.mime}</MetadataListItem>
+          <MetadataListItem label="Size">{fmtBytes(row.size)}</MetadataListItem>
+          {row.width && row.height ? (
+            <MetadataListItem label="Dimensions">
+              {row.width}×{row.height}
+            </MetadataListItem>
+          ) : null}
+          {row.durationSec != null ? <MetadataListItem label="Duration">{row.durationSec.toFixed(1)}s</MetadataListItem> : null}
+          <MetadataListItem label="Uploaded">
+            {new Date(row.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {row.uploader}
+          </MetadataListItem>
+        </MetadataList>
 
-          {row.canEdit && (
-            <div className="space-y-3 border-t border-line-soft pt-4">
-              <div>
-                <label className="label" htmlFor="m-name">Name</label>
-                <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div>
-                <label className="label" htmlFor="m-tags">Tags</label>
-                <input id="m-tags" className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="monsoon, campaign" />
-              </div>
-              <div>
-                <label className="label" htmlFor="m-folder">Folder</label>
-                <select id="m-folder" className="select" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-                  <option value="">No folder</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button onClick={save} disabled={pending} className="btn btn-primary w-full">
-                Save
-              </button>
-            </div>
+        {row.canEdit && (
+          <>
+            <Divider />
+            <VStack gap={3}>
+              <TextInput label="Name" value={name} onChange={setName} />
+              <TextInput label="Tags" value={tags} onChange={setTags} placeholder="monsoon, campaign" />
+              <Selector label="Folder" value={folderId} onChange={(v) => setFolderId(v ?? "")} options={[{ value: "", label: "No folder" }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} />
+              <Button variant="primary" width="100%" label="Save" isLoading={pending} onClick={save} />
+            </VStack>
+          </>
+        )}
+
+        <Divider />
+        <VStack gap={2}>
+          <Text type="supporting" weight="semibold">
+            Used in
+          </Text>
+          {row.usages.length === 0 ? (
+            <Text type="supporting">Not used in any post yet.</Text>
+          ) : (
+            <List density="compact" edge="flush">
+              {row.usages.map((u) => (
+                <ListItem key={u.id} label={<Link href={`/posts/${u.id}`} color="primary">{u.title}</Link>} endContent={<StatusPill status={POST_STATUS[u.status]} />} />
+              ))}
+            </List>
           )}
+        </VStack>
 
-          <div className="border-t border-line-soft pt-4">
-            <div className="eyebrow mb-2">Used in</div>
-            {row.usages.length === 0 ? (
-              <p className="text-[12.5px] text-muted">Not used in any post yet.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {row.usages.map((u) => (
-                  <li key={u.id} className="flex items-center justify-between gap-2 text-[12.5px]">
-                    <Link href={`/posts/${u.id}`} className="truncate font-medium hover:text-primary">
-                      {u.title}
-                    </Link>
-                    <StatusPill status={POST_STATUS[u.status]} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {row.canEdit && (
-            <button onClick={remove} disabled={pending} className="btn btn-danger w-full">
-              <Trash2 size={15} /> Delete
-            </button>
-          )}
-        </div>
-      </aside>
-    </div>
+        {row.canEdit && <Button variant="destructive" width="100%" label="Delete" icon={<Icon icon={Trash2} size="sm" />} isDisabled={pending} onClick={() => setConfirmDelete(true)} />}
+      </VStack>
+      <AlertDialog
+        isOpen={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`Delete ${row.name}?`}
+        description="This can't be undone."
+        actionLabel="Delete"
+        isActionLoading={pending}
+        onAction={remove}
+      />
+    </VStack>
   );
 }
